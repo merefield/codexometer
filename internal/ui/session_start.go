@@ -25,6 +25,7 @@ type newSessionDraft struct {
 	sending    bool
 	uncertain  bool
 	rejected   bool
+	trust      *codex.SessionTrustRequired
 }
 
 type newSessionResult struct {
@@ -66,7 +67,7 @@ func (m *Model) closeNewSession() {
 
 func (m *Model) startDraftSession() tea.Cmd {
 	d := &m.newSession
-	if !d.open() || d.sending || d.pendingID != "" || d.uncertain {
+	if !d.open() || d.sending || d.pendingID != "" || d.uncertain || d.trust != nil {
 		return nil
 	}
 	if !m.canStartNewSession() || d.scope != m.finder.scope {
@@ -81,16 +82,22 @@ func (m *Model) startDraftSession() tea.Cmd {
 		d.notice = i18n.Text("Type a first message, or use /resume to open a saved session.")
 		return nil
 	}
-	cwd, scope, generation := d.directory.Value(), d.scope, d.generation
+	cwd, scope := d.directory.Value(), d.scope
 	if m.reviewMonitorAction("new-session", cwd, i18n.Text("START NEW SESSION"), value, []string{scope, cwd, value}) {
 		return nil
 	}
-	d.sending, d.notice = true, i18n.Text("Starting session…")
 	starter := m.fetcher.(codex.SessionStartClient)
+	return m.sendNewSession(starter.StartSession)
+}
+
+func (m *Model) sendNewSession(start func(context.Context, string, string, string) (string, error)) tea.Cmd {
+	d := &m.newSession
+	cwd, scope, value, generation := d.directory.Value(), d.scope, d.prompt.Value(), d.generation
+	d.sending, d.notice, d.trust = true, i18n.Text("Starting session…"), nil
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), codex.SessionStartTimeout)
 		defer cancel()
-		id, err := starter.StartSession(ctx, scope, cwd, value)
+		id, err := start(ctx, scope, cwd, value)
 		return newSessionResult{generation, id, err}
 	}
 }
@@ -163,6 +170,9 @@ func layoutNewSession(width, height int, folderFocused, hasNotice bool) newSessi
 
 func (m Model) renderNewSession(width, height int, colors palette) string {
 	d := m.newSession
+	if d.trust != nil {
+		return m.renderNewSessionTrust(m.layoutNewSessionTrust(width, height), width, height, colors)
+	}
 	g := layoutNewSession(width, height, d.directory.Focused(), d.notice != "")
 	innerWidth := max(width-4, 1)
 	label := colors.label()
@@ -187,8 +197,16 @@ func (m Model) renderNewSession(width, height int, colors palette) string {
 		if !g.labels && height > 3 {
 			folder.Prompt = i18n.Text("DIR") + " "
 		}
+		tint := monitorComposerBackground(colors)
+		styles := folder.Styles()
+		styles.Focused.Text = label.Background(tint)
+		styles.Blurred.Text = styles.Focused.Text
+		styles.Cursor.Color = colors.primary
+		folder.SetStyles(styles)
 		folder.SetWidth(max(innerWidth-ansi.StringWidth(folder.Prompt)-1, 1))
-		rows[g.folder] = folder.View()
+		folder.SetCursor(folder.Position())
+		line := ansi.Truncate(folder.View(), innerWidth, "")
+		rows[g.folder] = withDefaultBackground(line+strings.Repeat(" ", innerWidth-ansi.StringWidth(line)), tint)
 	}
 	for _, button := range g.buttons {
 		style := colors.label()
@@ -226,6 +244,9 @@ var newSessionKnownErrors = [...]error{
 	codex.ErrSessionStartUnavailable,
 	codex.ErrSessionStartDirectory,
 	codex.ErrSessionStartTrust,
+	codex.ErrSessionTrustCheck,
+	codex.ErrSessionTrustRestricted,
+	codex.ErrSessionTrustNotSaved,
 	codex.ErrSessionStartPrompt,
 	codex.ErrSessionStartCommand,
 	codex.ErrSessionStartRejected,
@@ -250,6 +271,11 @@ func (m Model) updateNewSession(message tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		d.sending = false
+		var review codex.SessionTrustRequired
+		if _, ok := m.fetcher.(codex.SessionTrustClient); ok && errors.As(event.err, &review) && d.scope == m.finder.scope {
+			d.trust, d.notice = &review, ""
+			return m, nil, true
+		}
 		d.rejected = errors.Is(event.err, codex.ErrSessionFirstPrompt) && event.id != ""
 		if event.err != nil && !d.rejected {
 			d.notice = newSessionErrorText(event.err)
@@ -279,7 +305,18 @@ func (m Model) updateNewSession(message tea.Msg) (Model, tea.Cmd, bool) {
 		return m, nil, false
 	}
 	g := m.dashboardLayout()
+	if d.trust != nil {
+		return m.updateNewSessionTrust(message, g.contentWidth, g.meterHeight, g.meterY)
+	}
 	draftGeometry := layoutNewSession(g.contentWidth, g.meterHeight, d.directory.Focused(), d.notice != "")
+	// The submitted directory and prompt must not change while obtaining a
+	// result that can offer to trust them, including via Tab or the mouse.
+	if d.sending {
+		if key, ok := message.(tea.KeyPressMsg); ok && key.String() == "ctrl+c" {
+			return m, nil, false
+		}
+		return m, nil, newSessionEditMessage(message) || isNewSessionClick(message, g.meterY, g.meterHeight)
+	}
 	if key, ok := message.(tea.KeyPressMsg); ok {
 		switch key.String() {
 		case "ctrl+c":
@@ -339,8 +376,9 @@ func (m Model) updateNewSession(message tea.Msg) (Model, tea.Cmd, bool) {
 			}
 		default:
 			local := event.Y - g.meterY
-			if local == draftGeometry.folder || draftGeometry.prompt >= 0 && local >= draftGeometry.prompt && local < draftGeometry.prompt+draftGeometry.promptRows {
-				cmd := m.focusNewSessionFolder(local == draftGeometry.folder)
+			folderHit := local == draftGeometry.folder || draftGeometry.labels && local == draftGeometry.folder-1
+			if folderHit || draftGeometry.prompt >= 0 && local >= draftGeometry.prompt && local < draftGeometry.prompt+draftGeometry.promptRows {
+				cmd := m.focusNewSessionFolder(folderHit)
 				return m, cmd, true
 			}
 		}
@@ -359,6 +397,11 @@ func (m Model) updateNewSession(message tea.Msg) (Model, tea.Cmd, bool) {
 	var cmd tea.Cmd
 	d.prompt, cmd = d.prompt.Update(message)
 	return m, cmd, newSessionEditMessage(message)
+}
+
+func isNewSessionClick(message tea.Msg, y, height int) bool {
+	event, ok := message.(tea.MouseClickMsg)
+	return ok && event.Y >= y && event.Y < y+height
 }
 
 func newSessionEditMessage(message tea.Msg) bool {

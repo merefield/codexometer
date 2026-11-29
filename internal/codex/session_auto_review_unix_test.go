@@ -303,9 +303,84 @@ func configureNativePermissions(f *quotaDaemonFixture) {
 	f.reviewers = map[string]string{"one": "user"}
 	f.approvalPolicies = map[string]any{"one": "on-request"}
 	f.catalogues = map[string]map[string]any{
-		"permissionProfile/list":   {"data": []any{map[string]any{"id": ":workspace", "description": "Write inside the project.", "allowed": true}}},
+		"permissionProfile/list": {"data": []any{
+			map[string]any{"id": ":read-only", "description": nil, "allowed": true},
+			map[string]any{"id": ":workspace", "allowed": true},
+			map[string]any{"id": ":danger-full-access", "description": nil, "allowed": true},
+		}},
 		"configRequirements/read":  {"requirements": nil},
 		"experimentalFeature/list": {"data": []any{map[string]any{"name": "guardian_approval", "enabled": true}}},
+	}
+}
+
+func TestNativePermissionPickerUsesCLIOrderAndUpdatesCompletePreset(t *testing.T) {
+	p, f := newQuotaDaemon(t)
+	configureNativePermissions(f)
+	ctx := t.Context()
+	want := []struct{ label, profile, policy, reviewer string }{
+		{"Ask for approval", ":workspace", "on-request", "user"},
+		{"Approve for me", ":workspace", "on-request", "auto_review"},
+		{"Full Access", ":danger-full-access", "never", "user"},
+		{"Read Only", ":read-only", "on-request", "user"},
+	}
+	for selected, apply := range []int{1, 2, 3, 0} {
+		menu, err := p.SessionCommands(ctx, "one", "permissions")
+		if err != nil || len(menu.Choices) != len(want) {
+			t.Fatalf("expected four native options: %+v %v", menu.Choices, err)
+		}
+		for i, choice := range menu.Choices {
+			if choice.Label != want[i].label || choice.Selected != (i == selected) || !choice.Action || choice.Reversible || choice.Next != "" {
+				t.Fatalf("unexpected preset at %d: %+v", i, choice)
+			}
+		}
+		if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[apply].ID); err != nil {
+			t.Fatal(err)
+		}
+		f.mu.Lock()
+		got, count := f.writes[len(f.writes)-1], len(f.writes)
+		f.mu.Unlock()
+		preset := want[apply]
+		if count != selected+1 || len(got) != 4 || got["threadId"] != "one" || got["permissions"] != preset.profile || got["approvalPolicy"] != preset.policy || got["approvalsReviewer"] != preset.reviewer {
+			t.Fatalf("wrong complete update for %s: %v", preset.label, got)
+		}
+	}
+}
+
+func TestNativePermissionPickerHonoursRestrictions(t *testing.T) {
+	p, f := newQuotaDaemon(t)
+	configureNativePermissions(f)
+	ctx := t.Context()
+	menu, err := p.SessionCommands(ctx, "one", "permissions")
+	if err != nil || len(menu.Choices) != 4 {
+		t.Fatal(menu, err)
+	}
+	f.mu.Lock()
+	profiles := f.catalogues["permissionProfile/list"]
+	profiles["data"] = append(profiles["data"].([]any), map[string]any{"id": "custom", "allowed": true})
+	f.catalogues["configRequirements/read"]["requirements"] = map[string]any{
+		"allowedPermissionProfiles": map[string]bool{":workspace": true, ":read-only": true, "custom": true},
+		"allowedApprovalsReviewers": []string{"user"},
+	}
+	f.mu.Unlock()
+	if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[2].ID); err == nil {
+		t.Fatal("stale Full Access selection ignored managed requirements")
+	}
+	menu, err = p.SessionCommands(ctx, "one", "permissions")
+	if err != nil || len(menu.Choices) != 5 || menu.Choices[4].Label != "custom" || !menu.Choices[4].Action {
+		t.Fatal(menu, err)
+	}
+	for _, i := range []int{1, 2} {
+		if o := menu.Choices[i]; o.Action || o.Unavailable == "" {
+			t.Fatalf("blocked preset should be visible but not actionable: %+v", o)
+		}
+	}
+	f.mu.Lock()
+	f.catalogues["experimentalFeature/list"] = map[string]any{"data": []any{map[string]any{"name": "guardian_approval", "enabled": false}}}
+	writes := len(f.writes)
+	f.mu.Unlock()
+	menu, err = p.SessionCommands(ctx, "one", "permissions")
+	if err != nil || len(menu.Choices) != 4 || menu.Choices[1].Label != "Full Access" || writes != 0 {
+		t.Fatal("Guardian disabled should hide Approve for me and no settings should be written", menu, err)
 	}
 }
 

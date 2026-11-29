@@ -113,8 +113,12 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, target ses
 		status := http.StatusBadGateway
 		switch err {
 		case codex.ErrSessionStartDirectory, codex.ErrSessionStartPrompt, codex.ErrSessionStartCommand,
-			codex.ErrSessionStartUnavailable, codex.ErrSessionStartTrust, codex.ErrSessionStartRejected:
+			codex.ErrSessionStartUnavailable, codex.ErrSessionTrustRestricted, codex.ErrSessionStartRejected:
 			status = http.StatusBadRequest
+		default:
+			if errors.Is(err, codex.ErrSessionStartTrust) {
+				status = http.StatusBadRequest
+			}
 		}
 		http.Error(w, err.Error(), status)
 		return

@@ -1481,10 +1481,14 @@ This does not build a separate on-disk index or change the live Filter box.
 In write-enabled web mode, choose **New session** beside **Saved sessions**.
 With the same shared server, this opens a blank composer without creating a
 Codex thread. Check the working directory, then send the first message to
-start it using Codex's normal defaults. The selected directory must already
-be explicitly trusted in Codex's user configuration; use the same directory
-where you approved folder trust in Codex (usually the repository root).
-Codexometer does not grant trust. Type **`/resume`** or choose **Resume**
+start it using Codex's normal defaults. In the terminal, if Codex has no trust
+decision for the directory, **Trust & send** shows the exact path and asks
+you to save trust before starting. **Esc** goes back without losing the draft.
+Trusted folder settings and hooks can run before the first message; this
+confirmation is required even with `--confirmation none`. Codexometer never overrides
+an untrusted decision or grants trust to a broader path. If Codex expects a
+Git repository root, select that root. The browser still requires a directory
+already explicitly trusted in Codex. Type **`/resume`** or choose **Resume**
 (**Saved sessions** in web mode) in the draft to open an existing conversation instead.
 Closing the picker returns to your draft. Closing the draft before sending
 creates nothing. Strict confirmation mode reviews the exact folder and first
@@ -2041,22 +2045,23 @@ usage and does not change token totals, quota learning or API-EQ calculations.
 | `/model` | Advertised models, their descriptions and supported reasoning levels. Save the next-turn setting in Codex immediately, even while a turn is running. Choosing a model resets its explicit speed override to the server default. |
 | Advertised speed commands, such as `/fast` | Show the default speed and every advertised tier in one list, initially highlighting the current speed. Up/Down highlights; **Enter APPLY** or clicking a choice applies it without a second confirmation by default. IDs and descriptions come from the current model's catalogue; no tier IDs are guessed. The changed speed is verified before success is reported. |
 | `/plan` | Advertised collaboration modes, using Codex's built-in mode instructions. |
-| `/permissions` | Native permission profiles, approval policies and reviewer selection, subject to Codex's managed requirements. Also accepts `/permissions <profile-id> [--approval-policy=<policy>] [--reviewer=user\|auto_review]`. Changes are verified against the running session. |
+| `/permissions` | The same starter choices as Codex CLI: **Ask for approval**, **Approve for me**, **Full Access**, **Read Only**, then any custom profiles. Availability follows Codex's requirements. Also accepts `/permissions <profile-id> [--approval-policy=<policy>] [--reviewer=user\|auto_review]`. Changes are verified against the running session. |
 | `/approve` | Review a recently observed native Auto-review denial and record consent for **one retry of that exact action**. It does not run the action directly; the retry still passes through Auto-review. |
 | `/skills`, `/apps`, `/mcp`, `/hooks`, `/experimental` | **Browse-only** live inventories and supplied help, including MCP tool descriptions. Invoke/configure these through Codex. |
 | `/help` | Available command families. Unsupported or empty catalogues are omitted. |
 
-**Native Auto-review:** use `/permissions` → **Reviewer** to choose **Human**
-or **Auto-review** for the selected session. This does not change its sandbox.
-The server must expose reviewer settings, enable `guardian_approval`, and permit
-the choice under its managed requirements. For example:
+**Native Auto-review:** choose **Approve for me** in `/permissions` to use
+workspace permissions with Codex's native reviewer, or **Ask for approval**
+to use workspace permissions with human review. Like the Codex CLI, the picker
+only shows **Approve for me** when `guardian_approval` is enabled. Managed
+requirements can make a displayed choice unavailable. To apply a specific
+profile, policy and reviewer, use inline arguments, for example:
 
 ```text
 /permissions :workspace --approval-policy=on-request --reviewer=auto_review
 ```
 
-Profile IDs come from the live catalogue; `:workspace` is an example, not a
-hard-coded fallback. Quoted arguments and native granular policy JSON are
+Profile IDs are checked against the live catalogue. Quoted arguments and native granular policy JSON are
 accepted. The menu spells out which kinds of approval **prompts** a managed
 policy enables or disables; enabling a prompt does not grant permission.
 Profile, policy and reviewer changes target subsequent turns. An
@@ -2274,7 +2279,7 @@ and speed choices can affect quota consumption or API cost.
 | Setting | Behaviour |
 |---|---|
 | Omitted | Balanced default: confirm higher-impact actions. |
-| `--confirmation none` | Skip extra confirmations, except quota-reset redemption. Native denial inspection still precedes an explicit Apply action. |
+| `--confirmation none` | Skip extra confirmations, except quota-reset redemption and granting folder trust. Native denial inspection still precedes an explicit Apply action. |
 | `--confirmation require` | Confirm every substantive action; navigation and viewing stay immediate. |
 
 ```sh
@@ -2282,7 +2287,7 @@ codexometer --confirmation none
 codexometer --web --web-control --confirmation require
 ```
 
-**Quota-reset redemption always requires confirmation, in every mode.** Strict
+**Quota-reset redemption and granting folder trust always require confirmation.** Strict
 mode also reviews ordinary terminal replies, active-turn steer/queue/interrupt
 actions, queued-message edits and trigger deletion. Reviews bind the exact target,
 payload and live capability, expire, and can be cancelled without discarding the

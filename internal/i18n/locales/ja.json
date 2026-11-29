@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "このフォルダーを信頼しますか？",
+  "[ (T) Trust & send ]": "[ (T) 信頼して送信 ]",
+  "[ Esc Back ]": "[ Esc 戻る ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "信頼の設定は保存されます。フォルダーの設定やフックは、最初のメッセージの前にコードを実行することがあります。",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "フォルダーの信頼設定を確認するには端末を広げてください。Esc キーで戻れます。",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex はこのフォルダーを信頼しない設定です。別のフォルダーを選んでください。",
+  "Could not verify saved folder trust. No session was started.": "保存されたフォルダーの信頼設定を確認できませんでした。セッションは開始していません。",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Codex のフォルダー信頼設定を読み取れませんでした。共有接続を確認して再試行してください。",
   "CLEAR CHEC(K)": "要確認を非表示 (K)",
   "CONFIRM (K)": "確認 (K)",
   "Copied %d chars": "%d 文字をコピーしました",

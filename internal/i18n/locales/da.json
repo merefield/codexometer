@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "VIL DU STOLE PÅ DENNE MAPPE?",
+  "[ (T) Trust & send ]": "[ (T) Stol på og send ]",
+  "[ Esc Back ]": "[ Esc Tilbage ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "Tilliden gemmes. Mappeindstillinger og hooks kan køre kode før den første besked.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Gør terminalen større for at se tillidsvalget, eller tryk på Esc for at gå tilbage.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex anser ikke denne mappe for betroet. Vælg en anden mappe.",
+  "Could not verify saved folder trust. No session was started.": "Kunne ikke bekræfte den gemte mappetillid. Ingen session blev startet.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Kunne ikke læse Codex' mappetillid. Kontrollér den delte forbindelse, og prøv igen.",
   "CLEAR CHEC(K)": "RYD TJEK (K)",
   "CONFIRM (K)": "BEKRÆFT (K)",
   "Copied %d chars": "Kopierede %d tegn",

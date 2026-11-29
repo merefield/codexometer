@@ -24,6 +24,8 @@ type quotaDaemonFixture struct {
 	turnStarts        []map[string]any
 	startDelay        time.Duration
 	turnStartError    map[string]any
+	trustWrites       []map[string]any
+	trustAfterWrite   map[string]any
 	savedPages        map[[2]string]map[string]any // keyed by sort order and cursor
 	approvalPolicies  map[string]any
 	reviewers         map[string]string
@@ -182,6 +184,13 @@ func newQuotaDaemonTransport(t *testing.T, compressed bool) (*daemonStatusProvid
 					ids = append(ids, id)
 				}
 				result["data"] = ids
+			case "config/batchWrite":
+				fixture.trustWrites = append(fixture.trustWrites, req.Params)
+				result = fixture.catalogues[req.Method]
+				failure = result == nil
+				if !failure && fixture.trustAfterWrite != nil {
+					fixture.catalogues["config/read"] = fixture.trustAfterWrite
+				}
 			case "thread/start", "turn/start":
 				if req.Method == "thread/start" {
 					fixture.starts = append(fixture.starts, req.Params)

@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "LITA PÅ DEN HÄR MAPPEN?",
+  "[ (T) Trust & send ]": "[ (T) Lita på och skicka ]",
+  "[ Esc Back ]": "[ Esc Tillbaka ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "Förtroendet sparas. Mappinställningar och hooks kan köra kod före det första meddelandet.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Förstora terminalen för att granska förtroendet, eller tryck på Esc för att gå tillbaka.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex betraktar inte den här mappen som betrodd. Välj en annan mapp.",
+  "Could not verify saved folder trust. No session was started.": "Det gick inte att verifiera det sparade förtroendet. Ingen session startades.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Det gick inte att läsa mappens förtroendestatus från Codex. Kontrollera den delade anslutningen och försök igen.",
   "CLEAR CHEC(K)": "DÖLJ KOLLA (K)",
   "CONFIRM (K)": "BEKRÄFTA (K)",
   "Copied %d chars": "Kopierade %d tecken",

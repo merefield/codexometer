@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "TRUST THIS FOLDER?",
+  "[ (T) Trust & send ]": "[ (T) Trust & send ]",
+  "[ Esc Back ]": "[ Esc Back ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "Trust is saved. Folder settings and hooks may run code before the first message.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Enlarge the terminal to review folder trust, or press Esc to go back.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex marks this folder as untrusted. Choose another folder.",
+  "Could not verify saved folder trust. No session was started.": "Could not verify saved folder trust. No session was started.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Could not read Codex folder trust. Check the shared connection and retry.",
   "CLEAR CHEC(K)": "CLEAR CHEC(K)",
   "CONFIRM (K)": "CONFIRM (K)",
   "Copied %d chars": "Copied %d chars",

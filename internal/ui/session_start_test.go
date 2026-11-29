@@ -16,10 +16,21 @@ import (
 
 type newSessionProbe struct {
 	resumeFinderProbe
-	prompts []string
+	prompts      []string
+	startErr     error
+	trustedSends int
 }
 
 func (p *newSessionProbe) StartSession(_ context.Context, _, _, prompt string) (string, error) {
+	p.prompts = append(p.prompts, prompt)
+	if p.startErr != nil {
+		return "", p.startErr
+	}
+	return "created", nil
+}
+
+func (p *newSessionProbe) TrustAndStartSession(_ context.Context, _, _, prompt string, _ codex.SessionTrustRequired) (string, error) {
+	p.trustedSends++
 	p.prompts = append(p.prompts, prompt)
 	return "created", nil
 }
@@ -57,6 +68,60 @@ func TestNewSessionClickAndCancelResumePreservesDraft(t *testing.T) {
 	next, _ = m.Update(specialKey(tea.KeyEscape))
 	if next.(Model).newSession.open() || len(probe.prompts) != 0 {
 		t.Fatal("closing the draft should discard it without creating a thread")
+	}
+}
+
+func TestNewSessionDirectoryUsesComposerBackground(t *testing.T) {
+	const width, height = 80, 16
+	m := contextTestModel()
+	m.fetcher = &newSessionProbe{}
+	m.finder.setScope("account")
+	m.openNewSession()
+	m.newSession.directory.SetValue("/tmp/project")
+	for _, focused := range []bool{false, true} {
+		m.focusNewSessionFolder(focused)
+		g := layoutNewSession(width, height, focused, false)
+		for theme := themeHacker; theme < themeCount; theme++ {
+			colors := paletteFor(theme)
+			lines := backgroundTestLines(m.renderNewSession(width, height, colors))
+			folder := lines[g.folder]
+			want := monitorComposerBackground(colors)
+			for _, x := range []int{2, 5, width - 3} {
+				assertBackground(t, folder[x].Style.Bg, want)
+			}
+			assertBackground(t, folder[1].Style.Bg, colors.background)
+			assertBackground(t, lines[g.folder-1][2].Style.Bg, colors.background)
+			assertBackground(t, lines[g.prompt][5].Style.Bg, want)
+		}
+	}
+}
+
+func TestNewSessionDirectoryClickFocusesAndEdits(t *testing.T) {
+	for _, clickLabel := range []bool{false, true} {
+		m := contextTestModel()
+		m.width, m.height = 96, 28
+		m.fetcher = &newSessionProbe{}
+		m.finder.setScope("account")
+		m.openNewSession()
+		const path, prompt = "/tmp/project", "unsent text"
+		m.newSession.directory.SetValue(path)
+		m.newSession.prompt.SetValue(prompt)
+		d := m.dashboardLayout()
+		g := layoutNewSession(d.contentWidth, d.meterHeight, false, false)
+		x, y := d.contentWidth-3, d.meterY+g.folder
+		if clickLabel {
+			x, y = 2, y-1
+		}
+		next, _ := m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: x + 2, Y: y})
+		m = next.(Model)
+		if !m.newSession.directory.Focused() || m.newSession.prompt.Focused() {
+			t.Fatal("clicking the directory did not transfer focus from the composer")
+		}
+		next, _ = m.Update(tea.PasteMsg{Content: "-test"})
+		m = next.(Model)
+		if m.newSession.directory.Value() != path+"-test" || m.newSession.prompt.Value() != prompt {
+			t.Fatal("click did not direct editing to the directory", m.newSession.directory.Value(), m.newSession.prompt.Value())
+		}
 	}
 }
 
@@ -109,6 +174,81 @@ func TestNewSessionLateObservationKeepsAcknowledgedID(t *testing.T) {
 	m = next.(Model)
 	if m.newSession.open() || m.monitorContextDetail != "created" {
 		t.Fatal("late observation did not open acknowledged session")
+	}
+}
+
+func TestNewSessionTrustReviewPreservesDraftAndRequiresExplicitConsent(t *testing.T) {
+	const prompt, dir = "Unsent first message", "/some/long/folder.abs"
+	for _, useMouse := range []bool{false, true} {
+		m := contextTestModel()
+		m.width, m.height = 120, 30
+		m.confirmations.Mode = confirmation.None
+		probe := &newSessionProbe{startErr: codex.SessionTrustRequired{Directory: dir}}
+		m.fetcher = probe
+		m.finder.setScope("account")
+		m.openNewSession()
+		m.newSession.directory.SetValue(dir)
+		m.newSession.prompt.SetValue(prompt)
+
+		for attempt := 0; attempt < 2; attempt++ {
+			next, cmd := m.Update(specialKey(tea.KeyEnter))
+			m = next.(Model)
+			if cmd == nil {
+				t.Fatal("first send should check trust")
+			}
+			next, _ = m.Update(cmd())
+			m = next.(Model)
+			if m.newSession.trust == nil || probe.trustedSends != 0 {
+				t.Fatal("must wait for explicit consent, even with confirmations disabled")
+			}
+			g := m.dashboardLayout()
+			view := ansi.Strip(m.renderNewSession(g.contentWidth, g.meterHeight, paletteFor(m.theme)))
+			for _, text := range []string{dir, i18n.Text("TRUST THIS FOLDER?"), i18n.Text("[ (T) Trust & send ]")} {
+				if !strings.Contains(view, text) {
+					t.Fatalf("trust review missing %q: %s", text, view)
+				}
+			}
+			for _, input := range []tea.Msg{specialKey(tea.KeyEnter), key('c'), tea.PasteMsg{Content: "replacement prompt"}} {
+				next, noAction := m.Update(input)
+				m = next.(Model)
+				if noAction != nil || m.newSession.trust == nil || m.newSession.prompt.Value() != prompt {
+					t.Fatal("ordinary input changed or authorised the pending review")
+				}
+			}
+			if attempt == 0 {
+				next, _ = m.Update(specialKey(tea.KeyEscape))
+				m = next.(Model)
+				if m.newSession.trust != nil || !m.newSession.open() || m.newSession.prompt.Value() != prompt || m.newSession.directory.Value() != dir {
+					t.Fatal("back should restore the original draft")
+				}
+			}
+		}
+		var input tea.Msg = key('t')
+		if useMouse {
+			g := m.dashboardLayout()
+			trust := m.layoutNewSessionTrust(g.contentWidth, g.meterHeight).buttons[0]
+			input = tea.MouseClickMsg{Button: tea.MouseLeft, X: trust.rect.x + 2, Y: g.meterY + trust.rect.y}
+		}
+		next, cmd := m.Update(input)
+		if cmd == nil || !next.(Model).newSession.sending {
+			t.Fatal("explicit trust confirmation did not send")
+		}
+		if result := cmd().(newSessionResult); result.id != "created" || result.err != nil || probe.trustedSends != 1 || probe.prompts[2] != prompt {
+			t.Fatal(result, probe)
+		}
+	}
+}
+
+func TestNewSessionCannotConfirmTrustWhenPathIsClipped(t *testing.T) {
+	m := contextTestModel()
+	m.fetcher = &newSessionProbe{}
+	m.finder.setScope("account")
+	m.openNewSession()
+	m.newSession.trust = &codex.SessionTrustRequired{Directory: "/" + strings.Repeat("long/", 300)}
+	m.width, m.height = 80, 15
+	next, cmd := m.Update(key('t'))
+	if cmd != nil || next.(Model).newSession.trust == nil {
+		t.Fatal("cannot authorise trust if the user cannot read the full path")
 	}
 }
 

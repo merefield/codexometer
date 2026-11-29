@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "FAIRE CONFIANCE À CE DOSSIER ?",
+  "[ (T) Trust & send ]": "[ (T) Se fier et envoyer ]",
+  "[ Esc Back ]": "[ Esc Retour ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "Ce choix est enregistré. Les paramètres et les hooks du dossier peuvent exécuter du code avant le premier message.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Agrandissez le terminal pour vérifier ce choix ou appuyez sur Esc pour revenir.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex considère ce dossier comme non fiable. Choisissez un autre dossier.",
+  "Could not verify saved folder trust. No session was started.": "Impossible de vérifier le choix enregistré. Aucune session n’a été démarrée.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Impossible de lire l’état de confiance du dossier dans Codex. Vérifiez la connexion partagée, puis réessayez.",
   "CLEAR CHEC(K)": "MASQUER À VÉRIFIER (K)",
   "CONFIRM (K)": "CONFIRMER (K)",
   "Copied %d chars": "%d caractères copiés",
