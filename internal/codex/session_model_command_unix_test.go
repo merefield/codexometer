@@ -2,7 +2,10 @@
 
 package codex
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestInlineModelCommandUsesAdvertisedSettings(t *testing.T) {
 	p, f := newQuotaDaemon(t)
@@ -25,8 +28,28 @@ func TestInlineModelCommandUsesAdvertisedSettings(t *testing.T) {
 			t.Errorf("invalid model arguments accepted: %q (%+v)", input, m)
 		}
 	}
+	menu, err = p.SessionCommands(ctx, "one", "model --speed=flex")
+	if err != nil || len(menu.Choices) != 1 || menu.Choices[0].params["serviceTier"] != "flex" {
+		t.Fatal(menu, err)
+	}
 	menu, err = p.SessionCommands(ctx, "one", "model --speed=standard")
 	if err != nil || len(menu.Choices) != 1 || menu.Choices[0].params["serviceTier"] != "default" || menu.Choices[0].params["effort"] != "medium" {
 		t.Fatal(menu, err)
+	}
+}
+
+func TestInlineModelCommandRejectsUnadvertisedFlex(t *testing.T) {
+	p, f := newQuotaDaemon(t)
+	f.mu.Lock()
+	f.providerModels = map[string]map[string]any{"": providerCatalogue("small", "medium", "priority")}
+	f.mu.Unlock()
+	ctx := t.Context()
+	menu, err := p.SessionCommands(ctx, "one", "model small --reasoning=medium --speed=flex")
+	if !errors.Is(err, ErrSessionCommand) || len(menu.Choices) != 0 {
+		t.Fatalf("unadvertised flex offered a model change: %+v (%v)", menu, err)
+	}
+	menu, err = p.SessionCommands(ctx, "one", "model small --reasoning=medium --speed=standard")
+	if err != nil || len(menu.Choices) != 1 || menu.Choices[0].params["serviceTier"] != "default" {
+		t.Fatalf("standard must remain available when only priority is advertised: %+v (%v)", menu, err)
 	}
 }

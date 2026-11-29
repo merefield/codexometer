@@ -93,11 +93,8 @@ func inlineReasoningAvailable(model commandModel, effort string) bool {
 }
 
 func inlineModelTier(model commandModel, requested string) (string, bool) {
-	switch requested {
-	case "standard":
+	if requested == "standard" {
 		return "default", true // Explicit Standard uses the native request sentinel.
-	case "flex":
-		return "flex", true // The native CLI accepts this literal routing ID.
 	}
 	for _, tier := range model.ServiceTiers {
 		if commandSafe(tier.ID) && (tier.ID == requested || strings.EqualFold(tier.Name, requested)) {
