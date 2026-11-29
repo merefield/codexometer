@@ -27,6 +27,15 @@ type SessionTrustRequired struct {
 	configRevision string
 }
 
+// Folder-trust errors are separate from validation and submission errors: no
+// thread or turn has been started when one of these is returned.
+var (
+	ErrSessionStartTrust      = errors.New("Codex has not verified this folder as trusted; choose an already-trusted folder or open it in Codex to review folder trust")
+	ErrSessionTrustCheck      = errors.New("Could not read Codex folder trust. Check the shared connection and retry.")
+	ErrSessionTrustRestricted = errors.New("Codex marks this folder as untrusted. Choose another folder.")
+	ErrSessionTrustNotSaved   = errors.New("Could not verify saved folder trust. No session was started.")
+)
+
 func (SessionTrustRequired) Error() string { return ErrSessionStartTrust.Error() }
 func (SessionTrustRequired) Unwrap() error { return ErrSessionStartTrust }
 
@@ -37,10 +46,6 @@ const SessionStartTimeout = 12 * time.Second
 var (
 	ErrSessionStartUnavailable = errors.New("new session unavailable; check the shared Codex connection")
 	ErrSessionStartDirectory   = errors.New("choose an existing absolute working directory")
-	ErrSessionStartTrust       = errors.New("Codex has not verified this folder as trusted; choose an already-trusted folder or open it in Codex to review folder trust")
-	ErrSessionTrustCheck       = errors.New("Could not read Codex folder trust. Check the shared connection and retry.")
-	ErrSessionTrustRestricted  = errors.New("Codex marks this folder as untrusted. Choose another folder.")
-	ErrSessionTrustNotSaved    = errors.New("Could not verify saved folder trust. No session was started.")
 	ErrSessionStartPrompt      = errors.New("enter a first message with at most 4096 characters and no unsupported control characters")
 	ErrSessionStartCommand     = errors.New("this slash command is not available before starting a session")
 )
