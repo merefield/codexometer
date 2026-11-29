@@ -62,7 +62,7 @@ Reversible session-local slash changes (name, model/reasoning, advertised speed,
 and collaboration mode) apply on explicit selection without a second UI click.
 Permissions, directories and unknown actions remain guarded by default.
 `--confirmation none` is a launch-only opt-out from other Codexometer confirmation clicks;
-quota-reset redemption and terminal folder trust remain guarded. It does not select
+quota-reset redemption, terminal folder trust and Full Access remain guarded. It does not select
 approvals automatically, change Codex sandbox policies, enable read-only web
 control routes or bypass server-side preparation/commit, source freshness,
 revision, one-use capability or replay validation. Browser preparation and commit

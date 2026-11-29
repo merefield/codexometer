@@ -71,6 +71,8 @@ type SessionCommandChoice struct {
 	// Reversible is set only for an explicit allowlist of session-local settings.
 	// Unknown actions and permission changes retain confirmation by default.
 	Reversible bool `json:"reversible,omitempty"`
+	// AlwaysConfirm protects sensitive choices even in confirmation mode none.
+	AlwaysConfirm bool `json:"alwaysConfirm,omitempty"`
 	// Unavailable explains a blocked action; an empty reason with no Action is genuine browse-only help.
 	Unavailable string `json:"unavailable,omitempty"`
 	method      string

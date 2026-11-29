@@ -61,6 +61,7 @@ export interface CommandChoice {
   action?: boolean;
   selected?: boolean;
   reversible?: boolean;
+  alwaysConfirm?: boolean;
   unavailable?: string;
 }
 

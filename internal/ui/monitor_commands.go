@@ -265,6 +265,10 @@ func (m Model) commandChoice() (codex.SessionCommandChoice, bool) {
 	return p.menu.Choices[p.selected], true
 }
 
+func (m Model) commandNeedsConfirmation(o codex.SessionCommandChoice) bool {
+	return o.AlwaysConfirm || m.confirmations.Required(confirmation.Command(o.Reversible))
+}
+
 func (m Model) chooseMonitorCommand() (Model, tea.Cmd, bool) {
 	o, ok := m.commandChoice()
 	if !ok || m.monitorCommands.busy || o.Unavailable != "" || m.monitorCommands.notice != "" {
@@ -287,7 +291,7 @@ func (m Model) chooseMonitorCommand() (Model, tea.Cmd, bool) {
 		m.monitorCommands.until = time.Now().Add(30 * time.Second)
 		return m, nil, true
 	}
-	if o.Action && !m.confirmations.Required(confirmation.Command(o.Reversible)) {
+	if o.Action && !m.commandNeedsConfirmation(o) {
 		return m.executeMonitorCommand(o)
 	}
 	if m.monitorCommands.menu.Picker {
@@ -514,7 +518,7 @@ func (m Model) monitorCommandRows(width, height int) []commandDisplayRow {
 	for _, i := range indices[start:min(start+max(choiceCapacity, 0), len(indices))] {
 		o := p.menu.Choices[i]
 		label := o.Label
-		if (p.menu.Picker || p.menu.Path == "theme") && o.Selected {
+		if (p.menu.Picker || p.menu.Path == "theme" || p.menu.Path == "permissions") && o.Selected {
 			label += " // CURRENT"
 		}
 		if p.menu.Multiple {
@@ -586,7 +590,7 @@ func (m Model) commandFooter(width int) []commandDisplayRow {
 		}
 		buttons = append(buttons, commandDisplayRow{text: i18n.Text(label), action: "confirm"})
 	} else if o, ok := m.commandChoice(); ok && o.Action && !p.busy && p.notice == "" {
-		if !m.confirmations.Required(confirmation.Command(o.Reversible)) {
+		if !m.commandNeedsConfirmation(o) {
 			action := "stage"
 			label := "[ ENTER APPLY ]"
 			if strings.HasPrefix(p.menu.Path, "approve/") {
@@ -818,7 +822,7 @@ func (m Model) updateMonitorCommands(msg tea.Msg) (Model, tea.Cmd, bool) {
 					return m, cmd, true
 				}
 				if commandInputReview(p.menu.Path) && len(p.menu.Choices) == 1 {
-					if o := p.menu.Choices[0]; o.Action && !m.confirmations.Required(confirmation.Command(o.Reversible)) {
+					if o := p.menu.Choices[0]; o.Action && !m.commandNeedsConfirmation(o) {
 						return m.executeMonitorCommand(o)
 					}
 					p.detail = true
@@ -999,7 +1003,7 @@ func (m Model) updateMonitorCommands(msg tea.Msg) (Model, tea.Cmd, bool) {
 						p.reviewedChoice = ""
 					}
 					p.selected = p.hover
-					if o, ok := m.commandChoice(); ok && o.Action && !m.confirmations.Required(confirmation.Command(o.Reversible)) {
+					if o, ok := m.commandChoice(); ok && o.Action && !m.commandNeedsConfirmation(o) {
 						return m.chooseMonitorCommand()
 					}
 					return m, nil, true

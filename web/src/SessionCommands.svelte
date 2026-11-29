@@ -30,6 +30,12 @@
     type CommandMenu as Menu,
   } from './contracts.generated';
   const localPaths = localCommands.map((choice) => choice.next);
+  function choiceNeedsConfirmation(choice: Choice): boolean {
+    return (
+      !!choice.alwaysConfirm ||
+      requiresConfirmation(live.data?.confirmationMode, !!choice.reversible)
+    );
+  }
   function localChoices(): Choice[] {
     return localCommands.map((choice) =>
       ['exit', 'quit'].includes(choice.next || '')
@@ -419,10 +425,7 @@
         event.key === 'Enter' &&
         reviewed &&
         menu?.path.startsWith('approve/') &&
-        !requiresConfirmation(
-          live.data?.confirmationMode,
-          !!selected.reversible,
-        )
+        !choiceNeedsConfirmation(selected)
       ) {
         void commit();
         return;
@@ -600,11 +603,7 @@
     if (notice) return;
     if (menu?.picker) {
       highlight(choices.findIndex((choice) => choice.id === o.id));
-      if (
-        o.action &&
-        !requiresConfirmation(live.data?.confirmationMode, !!o.reversible)
-      )
-        await reviewChoice(o);
+      if (o.action && !choiceNeedsConfirmation(o)) await reviewChoice(o);
       else optionList?.focus();
       return;
     }
@@ -628,7 +627,7 @@
       menu.path.startsWith('approve/') &&
       selected?.id === o.id &&
       reviewed &&
-      !requiresConfirmation(live.data?.confirmationMode, !!o.reversible)
+      !choiceNeedsConfirmation(o)
     ) {
       await commit();
       return;
@@ -636,7 +635,7 @@
     const direct =
       o.action &&
       !menu.path.startsWith('approve/') &&
-      !requiresConfirmation(live.data?.confirmationMode, !!o.reversible);
+      !choiceNeedsConfirmation(o);
     if (menu.picker) {
       if (reviewed && stagedChoice === o.id) return;
       stagedChoice = o.id;
@@ -734,7 +733,9 @@
       disabled={busy || (unavailable && !localOnly)}
       title={o.help}
       aria-label={o.label +
-        (picking && o.selected ? ' // CURRENT' : '') +
+        ((picking || menu?.path === 'permissions') && o.selected
+          ? ' // CURRENT'
+          : '') +
         availability(o)}
       class:suggested={selectedIndex === index}
       onfocus={() => {
@@ -745,7 +746,9 @@
         void choose(o);
       }}
       ><span class="command-name">{o.label}</span><span class="command-tail"
-        >{picking && o.selected ? ' // CURRENT' : ''}{availability(o)}</span
+        >{(picking || menu?.path === 'permissions') && o.selected
+          ? ' // CURRENT'
+          : ''}{availability(o)}</span
       >{#if menu?.path === '' || picking}<span class="command-help"
           >{o.help}</span
         >{/if}</button
@@ -898,7 +901,7 @@
                 : 'ENTER REVIEW'}</button
             >
           {:else if currentChoice?.action && !currentChoice.unavailable}
-            {#if reviewed && requiresConfirmation(live.data?.confirmationMode, !!currentChoice.reversible)}<button
+            {#if reviewed && choiceNeedsConfirmation(currentChoice)}<button
                 data-command-confirm
                 onclick={commit}
                 disabled={busy || (unavailable && !localOnly)}
@@ -909,10 +912,7 @@
                   if (currentChoice) void reviewChoice(currentChoice);
                 }}
                 disabled={busy || (unavailable && !localOnly)}
-                >{!requiresConfirmation(
-                  live.data?.confirmationMode,
-                  !!currentChoice.reversible,
-                )
+                >{!choiceNeedsConfirmation(currentChoice)
                   ? 'ENTER APPLY'
                   : 'ENTER REVIEW'}</button
               >{/if}

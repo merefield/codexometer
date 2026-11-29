@@ -236,6 +236,7 @@ func normalizeCommandMenu(menu SessionCommandMenu) SessionCommandMenu {
 		o.ID = commandDigest([]any{o.Label, o.Help, o.Next, o.Unavailable, o.method, o.params})
 		o.Action = o.method != ""
 		o.Reversible = reversibleSessionCommand(*o)
+		o.AlwaysConfirm = o.Action && o.params["permissions"] == ":danger-full-access"
 		if !seen[o.ID] {
 			unique = append(unique, *o)
 			seen[o.ID] = true

@@ -332,6 +332,9 @@ func TestNativePermissionPickerUsesCLIOrderAndUpdatesCompletePreset(t *testing.T
 			if choice.Label != want[i].label || choice.Selected != (i == selected) || !choice.Action || choice.Reversible || choice.Next != "" {
 				t.Fatalf("unexpected preset at %d: %+v", i, choice)
 			}
+			if choice.AlwaysConfirm != (choice.Label == "Full Access") {
+				t.Fatalf("unexpected mandatory confirmation: %+v", choice)
+			}
 		}
 		if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[apply].ID); err != nil {
 			t.Fatal(err)
@@ -343,6 +346,10 @@ func TestNativePermissionPickerUsesCLIOrderAndUpdatesCompletePreset(t *testing.T
 		if count != selected+1 || len(got) != 4 || got["threadId"] != "one" || got["permissions"] != preset.profile || got["approvalPolicy"] != preset.policy || got["approvalsReviewer"] != preset.reviewer {
 			t.Fatalf("wrong complete update for %s: %v", preset.label, got)
 		}
+	}
+	inline, err := p.SessionCommands(ctx, "one", "permissions :danger-full-access")
+	if err != nil || len(inline.Choices) != 1 || !inline.Choices[0].AlwaysConfirm {
+		t.Fatal("inline Full Access must also require confirmation", inline, err)
 	}
 }
 

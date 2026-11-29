@@ -2279,7 +2279,7 @@ and speed choices can affect quota consumption or API cost.
 | Setting | Behaviour |
 |---|---|
 | Omitted | Balanced default: confirm higher-impact actions. |
-| `--confirmation none` | Skip extra confirmations, except quota-reset redemption and granting folder trust. Native denial inspection still precedes an explicit Apply action. |
+| `--confirmation none` | Skip extra confirmations, except quota-reset redemption, folder trust and Full Access. Native denial inspection still precedes an explicit Apply action. |
 | `--confirmation require` | Confirm every substantive action; navigation and viewing stay immediate. |
 
 ```sh
@@ -2287,7 +2287,7 @@ codexometer --confirmation none
 codexometer --web --web-control --confirmation require
 ```
 
-**Quota-reset redemption and granting folder trust always require confirmation.** Strict
+**Quota-reset redemption, granting folder trust and selecting Full Access always require confirmation.** Strict
 mode also reviews ordinary terminal replies, active-turn steer/queue/interrupt
 actions, queued-message edits and trigger deletion. Reviews bind the exact target,
 payload and live capability, expire, and can be cancelled without discarding the
