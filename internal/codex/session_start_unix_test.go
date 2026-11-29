@@ -46,6 +46,7 @@ func TestNewSessionUsesNativeDefaultsAndTargetsFirstTurn(t *testing.T) {
 	}{
 		{"wrong", cwd, "first", ErrSessionStartUnavailable},
 		{scope, "relative", "first", ErrSessionStartDirectory},
+		{scope, cwd + "/folder\nname", "first", ErrSessionStartDirectory},
 		{scope, cwd, "/resume", ErrSessionStartCommand},
 		{scope, cwd, "   ", ErrSessionStartPrompt},
 		{scope, cwd, "hidden\x1b[0m", ErrSessionStartPrompt},
@@ -97,13 +98,138 @@ func TestNewSessionRequiresExplicitEffectiveTrust(t *testing.T) {
 				reply["layers"] = []any{map[string]any{"name": map[string]string{"type": "project"}, "config": reply["config"]}}
 			}
 			f.mu.Unlock()
-			if id, err := c.StartSession(t.Context(), scope, cwd, "first"); id != "" || !errors.Is(err, ErrSessionStartTrust) {
+			want := ErrSessionStartTrust
+			if mode == "missing" {
+				want = ErrSessionTrustCheck
+			} else if mode == "overridden" {
+				want = ErrSessionTrustRestricted
+			}
+			if id, err := c.StartSession(t.Context(), scope, cwd, "first"); id != "" || !errors.Is(err, want) {
 				t.Fatal("unverified folder accepted", id, err)
 			}
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			if len(f.starts) != 0 || len(f.turnStarts) != 0 {
 				t.Fatal("unverified trust caused a write")
+			}
+		})
+	}
+}
+
+const trustTestConfigFile = "/some/config.toml"
+
+func sessionTrustConfig(cwd, level, revision string, disabled ...string) map[string]any {
+	projects := map[string]any{}
+	if level != "" {
+		projects[cwd] = map[string]string{"trust_level": level}
+	}
+	config := map[string]any{"projects": projects}
+	layers := []any{map[string]any{"name": map[string]string{"type": "user", "file": trustTestConfigFile}, "version": revision, "config": config}}
+	for _, reason := range disabled {
+		layers = append(layers, map[string]any{"name": map[string]string{"type": "project"}, "disabledReason": reason})
+	}
+	return map[string]any{"config": config, "layers": layers}
+}
+
+func TestNewSessionTrustAndSend(t *testing.T) {
+	c, f, parent, scope := startFixture(t)
+	cwd := filepath.Join(parent, `new.repo "quoted"\path`)
+	alias := filepath.Join(parent, "alias")
+	if err := os.Mkdir(cwd, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(cwd, alias); err != nil {
+		t.Fatal(err)
+	}
+	const prefix = "To load project-local config, hooks, and exec policies, add "
+	f.mu.Lock()
+	f.catalogues["config/read"] = sessionTrustConfig(cwd, "", "rev-before", prefix+cwd+" as a trusted project in /some/config.toml.")
+	f.catalogues["config/batchWrite"] = map[string]any{"status": "ok"}
+	f.catalogues["thread/start"]["cwd"] = cwd
+	f.trustAfterWrite = sessionTrustConfig(cwd, "trusted", "rev-after")
+	f.mu.Unlock()
+	const prompt = "first message"
+	id, err := c.StartSession(t.Context(), scope, alias, prompt)
+	var review SessionTrustRequired
+	if id != "" || !errors.As(err, &review) || review.Directory != cwd {
+		t.Fatalf("ordinary send must offer to review the canonical path: %q %+v %v", id, review, err)
+	}
+	f.mu.Lock()
+	if len(f.trustWrites)+len(f.starts)+len(f.turnStarts) != 0 {
+		t.Error("unconfirmed start made a write")
+	}
+	f.mu.Unlock()
+	if id, err = c.TrustAndStartSession(t.Context(), scope, alias, prompt, review); id != "created" || err != nil {
+		t.Fatal(id, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := []map[string]any{{"edits": []any{map[string]any{"keyPath": `projects."` + parent + `/new.repo \"quoted\"\\path".trust_level`, "value": "trusted", "mergeStrategy": "replace"}}, "filePath": trustTestConfigFile, "expectedVersion": "rev-before", "reloadUserConfig": true}}
+	if !reflect.DeepEqual(f.trustWrites, want) || !reflect.DeepEqual(f.starts, []map[string]any{{"cwd": cwd}}) || len(f.turnStarts) != 1 {
+		t.Fatal(f.trustWrites, f.starts, f.turnStarts)
+	}
+}
+
+func TestNewSessionTrustFailsClosed(t *testing.T) {
+	for _, tc := range []struct {
+		mode   string
+		writes int
+	}{
+		{"changed directory", 0}, {"changed symlink target", 0}, {"changed revision", 0}, {"untrusted parent", 0},
+		{"changed profile", 0}, {"untrusted alias", 0}, {"different root", 0}, {"write rejected", 1}, {"unverified write", 1},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			c, f, cwd, scope := startFixture(t)
+			directory := cwd
+			other := t.TempDir()
+			if tc.mode == "changed symlink target" || tc.mode == "untrusted alias" {
+				directory = filepath.Join(other, "alias")
+				if err := os.Symlink(cwd, directory); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.mu.Lock()
+			f.catalogues["config/read"] = sessionTrustConfig(cwd, "", "rev-before")
+			f.mu.Unlock()
+			var review SessionTrustRequired
+			if _, err := c.StartSession(t.Context(), scope, directory, "hello"); !errors.As(err, &review) {
+				t.Fatal(err)
+			}
+			if tc.mode == "changed symlink target" {
+				if err := os.Remove(directory); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(other, directory); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.mu.Lock()
+			switch tc.mode {
+			case "changed directory":
+				directory = other
+			case "changed revision":
+				f.catalogues["config/read"] = sessionTrustConfig(cwd, "", "rev-concurrent")
+			case "changed profile":
+				config := f.catalogues["config/read"]
+				profile := map[string]any{"name": map[string]string{"type": "user", "file": "/some/work.config.toml"}, "version": "rev-before", "config": map[string]any{}}
+				config["layers"] = append([]any{profile}, config["layers"].([]any)...)
+			case "untrusted parent":
+				f.catalogues["config/read"] = sessionTrustConfig(filepath.Dir(cwd), "untrusted", "rev-before")
+			case "untrusted alias":
+				f.catalogues["config/read"] = sessionTrustConfig(directory, "untrusted", "rev-before")
+			case "different root":
+				f.catalogues["config/read"] = sessionTrustConfig(cwd, "", "rev-before", "To load project-local config, hooks, and exec policies, add "+filepath.Dir(cwd)+" as a trusted project in /config.toml.")
+			case "unverified write":
+				f.catalogues["config/batchWrite"] = map[string]any{"status": "ok"}
+			}
+			f.mu.Unlock()
+			if id, err := c.TrustAndStartSession(t.Context(), scope, directory, "hello", review); id != "" || !errors.Is(err, ErrSessionTrustNotSaved) {
+				t.Fatal(id, err)
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			if len(f.trustWrites) != tc.writes || len(f.starts)+len(f.turnStarts) != 0 {
+				t.Fatal(f.trustWrites, f.starts, f.turnStarts)
 			}
 		})
 	}

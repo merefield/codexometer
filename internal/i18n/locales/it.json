@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "CONSIDERARE ATTENDIBILE QUESTA CARTELLA?",
+  "[ (T) Trust & send ]": "[ (T) Accetta e invia ]",
+  "[ Esc Back ]": "[ Esc Indietro ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "La scelta viene salvata. Le impostazioni e gli hook della cartella possono eseguire codice prima del primo messaggio.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Ingrandisci il terminale per esaminare la scelta o premi Esc per tornare indietro.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex indica che questa cartella non è attendibile. Scegline un’altra.",
+  "Could not verify saved folder trust. No session was started.": "Impossibile verificare la scelta salvata. Nessuna sessione è stata avviata.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Impossibile leggere lo stato di attendibilità della cartella in Codex. Controlla la connessione condivisa e riprova.",
   "CLEAR CHEC(K)": "NASCONDI VERIFICA (K)",
   "CONFIRM (K)": "CONFERMA (K)",
   "Copied %d chars": "%d caratteri copiati",

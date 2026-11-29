@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "ДОВЕРЯТЬ ЭТОЙ ПАПКЕ?",
+  "[ (T) Trust & send ]": "[ (T) Доверять и отправить ]",
+  "[ Esc Back ]": "[ Esc Назад ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "Решение сохранится. Настройки и хуки папки могут выполнять код до первого сообщения.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Увеличьте окно терминала, чтобы проверить решение о доверии, или нажмите Esc для возврата.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex считает эту папку недоверенной. Выберите другую папку.",
+  "Could not verify saved folder trust. No session was started.": "Не удалось проверить сохранённое решение о доверии. Сеанс не запущен.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Не удалось прочитать настройки доверия к папке в Codex. Проверьте общее подключение и повторите попытку.",
   "CLEAR CHEC(K)": "СКРЫТЬ ПРОВЕРКУ (K)",
   "CONFIRM (K)": "ПОДТВЕРДИТЬ (K)",
   "Copied %d chars": "Скопировано символов: %d",

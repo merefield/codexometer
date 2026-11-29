@@ -71,6 +71,8 @@ func TestNewSessionRouteRequiresWriteModePairingAndExactConsent(t *testing.T) {
 		firstMessageOnly bool
 	}{
 		{codex.ErrSessionStartTrust, 400, false},
+		{codex.SessionTrustRequired{Directory: "/other"}, 400, false},
+		{codex.ErrSessionTrustRestricted, 400, false},
 		{codex.ErrSessionStartRejected, 400, false},
 		{codex.ErrSessionStartUncertain, 502, false},
 		{codex.ErrSessionFirstPrompt, 200, true},

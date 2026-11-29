@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "KAS USALDADA SEDA KAUSTA?",
+  "[ (T) Trust & send ]": "[ (T) Usalda ja saada ]",
+  "[ Esc Back ]": "[ Esc Tagasi ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "Usaldus salvestatakse. Kausta sätted ja haagid võivad käivitada koodi enne esimest sõnumit.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Kausta usalduse ülevaatamiseks suurenda terminali või vajuta naasmiseks Esc.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex on märkinud selle kausta ebausaldusväärseks. Vali teine kaust.",
+  "Could not verify saved folder trust. No session was started.": "Salvestatud kausta usaldust ei saanud kontrollida. Seanssi ei käivitatud.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Codexi kausta usaldust ei saanud lugeda. Kontrolli jagatud ühendust ja proovi uuesti.",
   "CLEAR CHEC(K)": "PEIDA KONTROLL (K)",
   "CONFIRM (K)": "KINNITA (K)",
   "Copied %d chars": "Kopeeriti %d märki",

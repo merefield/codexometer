@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "¿CONFIAR EN ESTA CARPETA?",
+  "[ (T) Trust & send ]": "[ (T) Confiar y enviar ]",
+  "[ Esc Back ]": "[ Esc Volver ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "La confianza se guarda. La configuración y los hooks de la carpeta pueden ejecutar código antes del primer mensaje.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Amplía la terminal para revisar la confianza de la carpeta, o pulsa Esc para volver.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex marca esta carpeta como no confiable. Elige otra carpeta.",
+  "Could not verify saved folder trust. No session was started.": "No se pudo verificar la confianza guardada. No se inició ninguna sesión.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "No se pudo leer la confianza de la carpeta en Codex. Comprueba la conexión compartida y vuelve a intentarlo.",
   "CLEAR CHEC(K)": "OCULTAR REVISIÓN (K)",
   "CONFIRM (K)": "CONFIRMAR (K)",
   "Copied %d chars": "%d caracteres copiados",

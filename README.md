@@ -1481,10 +1481,14 @@ This does not build a separate on-disk index or change the live Filter box.
 In write-enabled web mode, choose **New session** beside **Saved sessions**.
 With the same shared server, this opens a blank composer without creating a
 Codex thread. Check the working directory, then send the first message to
-start it using Codex's normal defaults. The selected directory must already
-be explicitly trusted in Codex's user configuration; use the same directory
-where you approved folder trust in Codex (usually the repository root).
-Codexometer does not grant trust. Type **`/resume`** or choose **Resume**
+start it using Codex's normal defaults. In the terminal, if Codex has no trust
+decision for the directory, **Trust & send** shows the exact path and asks
+you to save trust before starting. **Esc** goes back without losing the draft.
+Trusted folder settings and hooks can run before the first message; this
+confirmation is required even with `--confirmation none`. Codexometer never overrides
+an untrusted decision or grants trust to a broader path. If Codex expects a
+Git repository root, select that root. The browser still requires a directory
+already explicitly trusted in Codex. Type **`/resume`** or choose **Resume**
 (**Saved sessions** in web mode) in the draft to open an existing conversation instead.
 Closing the picker returns to your draft. Closing the draft before sending
 creates nothing. Strict confirmation mode reviews the exact folder and first
@@ -2274,7 +2278,7 @@ and speed choices can affect quota consumption or API cost.
 | Setting | Behaviour |
 |---|---|
 | Omitted | Balanced default: confirm higher-impact actions. |
-| `--confirmation none` | Skip extra confirmations, except quota-reset redemption. Native denial inspection still precedes an explicit Apply action. |
+| `--confirmation none` | Skip extra confirmations, except quota-reset redemption and granting folder trust. Native denial inspection still precedes an explicit Apply action. |
 | `--confirmation require` | Confirm every substantive action; navigation and viewing stay immediate. |
 
 ```sh
@@ -2282,7 +2286,7 @@ codexometer --confirmation none
 codexometer --web --web-control --confirmation require
 ```
 
-**Quota-reset redemption always requires confirmation, in every mode.** Strict
+**Quota-reset redemption and granting folder trust always require confirmation.** Strict
 mode also reviews ordinary terminal replies, active-turn steer/queue/interrupt
 actions, queued-message edits and trigger deletion. Reviews bind the exact target,
 payload and live capability, expire, and can be cancelled without discarding the

@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "信任此文件夹吗？",
+  "[ (T) Trust & send ]": "[ (T) 信任并发送 ]",
+  "[ Esc Back ]": "[ Esc 返回 ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "信任决定会被保存。文件夹设置和钩子可能在发送首条消息前运行代码。",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "请扩大终端窗口以查看文件夹信任提示，或按 Esc 返回。",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex 已将此文件夹标为不受信任。请选择其他文件夹。",
+  "Could not verify saved folder trust. No session was started.": "无法验证已保存的文件夹信任。未启动会话。",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "无法从 Codex 读取文件夹信任状态。请检查共享连接后重试。",
   "CLEAR CHEC(K)": "隐藏待检查 (K)",
   "CONFIRM (K)": "确认 (K)",
   "Copied %d chars": "已复制 %d 个字符",

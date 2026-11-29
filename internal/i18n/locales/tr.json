@@ -1,4 +1,12 @@
 {
+  "TRUST THIS FOLDER?": "BU KLASÖRE GÜVENİLSİN Mİ?",
+  "[ (T) Trust & send ]": "[ (T) Güven ve gönder ]",
+  "[ Esc Back ]": "[ Esc Geri ]",
+  "Trust is saved. Folder settings and hooks may run code before the first message.": "Güven kararı kaydedilir. Klasör ayarları ve kancaları ilk mesajdan önce kod çalıştırabilir.",
+  "Enlarge the terminal to review folder trust, or press Esc to go back.": "Klasör güvenini incelemek için terminali büyütün veya geri dönmek için Esc tuşuna basın.",
+  "Codex marks this folder as untrusted. Choose another folder.": "Codex bu klasörü güvenilmez olarak işaretliyor. Başka bir klasör seçin.",
+  "Could not verify saved folder trust. No session was started.": "Kaydedilen klasör güveni doğrulanamadı. Oturum başlatılmadı.",
+  "Could not read Codex folder trust. Check the shared connection and retry.": "Codex klasör güveni okunamadı. Paylaşılan bağlantıyı kontrol edip yeniden deneyin.",
   "CLEAR CHEC(K)": "KONTROL GİZLE (K)",
   "CONFIRM (K)": "ONAYLA (K)",
   "Copied %d chars": "%d karakter kopyalandı",

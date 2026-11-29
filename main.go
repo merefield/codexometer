@@ -390,7 +390,7 @@ func run(args []string, stdout, stderr io.Writer, deps dependencies) int {
 		codexPath          = flags.String("codex", "codex", "path to the Codex CLI")
 		errorLog           = flags.String("error-log", "", "write bounded operational diagnostics to this file (off by default)")
 		verbose            = flags.Bool("verbose", false, "include diagnostic context in --error-log (never raw payloads)")
-		confirmationOption = flags.String("confirmation", "balanced", "confirmation policy: balanced, none or require (quota resets always require confirmation)")
+		confirmationOption = flags.String("confirmation", "balanced", "confirmation policy: balanced, none or require (quota resets and folder trust always require confirmation)")
 		refresh            = flags.Duration("refresh", time.Minute, "quota refresh interval")
 		demo               = flags.Bool("demo", false, "show the UI with simulated quota data")
 		inline             = flags.Bool("inline", false, "render inline instead of using the alternate screen")

@@ -61,8 +61,8 @@ reset redemption still have no routes.
 Reversible session-local slash changes (name, model/reasoning, advertised speed,
 and collaboration mode) apply on explicit selection without a second UI click.
 Permissions, directories and unknown actions remain guarded by default.
-`--no-confirm` is a launch-only opt-out from other Codexometer confirmation clicks;
-quota-reset redemption remains guarded even with this option. It does not select
+`--confirmation none` is a launch-only opt-out from other Codexometer confirmation clicks;
+quota-reset redemption and terminal folder trust remain guarded. It does not select
 approvals automatically, change Codex sandbox policies, enable read-only web
 control routes or bypass server-side preparation/commit, source freshness,
 revision, one-use capability or replay validation. Browser preparation and commit
@@ -70,7 +70,13 @@ remain distinct protected requests even when one user action runs both phases.
 Never infer an action's risk from its display label: the shared adapter marks
 only an explicit allowlist of reversible RPC methods/fields. Unknown metadata
 requires confirmation by default. Test both policies, including unavailable
-actions, failed preparation, stale/replaced requests and the reset exception.
+actions, failed preparation, stale/replaced requests and the mandatory confirmations.
+
+Folder trust can only be granted in the terminal's New Session draft. Confirmation
+must show the full canonical path and the warning about project settings and hooks.
+Never grant trust implicitly, expand it to a parent path, override an untrusted
+decision, or expose the write in web mode. Use Codex's version-checked user config
+RPC and verify effective trust before sending `thread/start` or the first prompt.
 
 Prepared bodies are limited to 64 KiB and each answer to 4,096 characters. At most
 one prepared action is retained for 30 seconds per server; replacement invalidates
