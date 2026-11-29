@@ -57,20 +57,35 @@ func TestLocalSlashCatalogueWithoutDaemon(t *testing.T) {
 }
 
 func TestLocalSlashUsageConsumesCommandAndPreservesOrdinaryDraft(t *testing.T) {
-	for _, draft := range []string{"/usage", "keep ordinary draft"} {
+	for _, draft := range []string{"/usage weekly", "keep ordinary draft"} {
 		m := localCommandModel()
 		m.monitorPrompt.input.SetValue(draft)
-		m, cmd, _ := m.openMonitorCommands("/usage")
-		if m.meterView != viewUsage || m.monitorCommands.open || cmd == nil {
+		m, cmd, _ := m.openMonitorCommands("/usage weekly")
+		if m.meterView != viewUsage || m.history.mode != 1 || m.monitorCommands.open || cmd == nil {
 			t.Fatal("usage did not use the existing view")
 		}
 		expected := draft
-		if draft == "/usage" {
+		if draft == "/usage weekly" {
 			expected = ""
 		}
 		if m.monitorDrafts["root-one"] != expected {
 			t.Fatal("wrong retained draft", m.monitorDrafts)
 		}
+	}
+}
+
+func TestBareUsageShowsAnalyticsAndGuardedResetNavigation(t *testing.T) {
+	m := localCommandModel()
+	m.monitorPrompt.input.SetValue("/usage")
+	m, _, _ = m.openMonitorCommands("/usage")
+	choices := m.monitorCommands.menu.Choices
+	if m.meterView != viewMonitor || len(choices) != 2 || choices[0].Label != "View analytics" || choices[1].Label != "Redeem reset" {
+		t.Fatal("expected the native two-option usage menu", choices)
+	}
+	m.monitorCommands.selected = 1
+	next, _, _ := m.chooseMonitorCommand()
+	if next.meterView != viewResets || next.resetBusy || !next.resetConfirmUntil.IsZero() {
+		t.Fatal("reset navigation must not redeem or pre-authorise a reset")
 	}
 }
 

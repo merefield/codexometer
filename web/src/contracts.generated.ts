@@ -376,7 +376,7 @@ export const localCommands: CommandChoice[] = [
   {
     "id": "local-usage",
     "label": "/usage",
-    "help": "Open Codexometer’s usage history. Existing quota and reset views remain available.",
+    "help": "View account usage or resets. Specify daily, weekly or cumulative to open a chart.",
     "next": "usage"
   },
   {

@@ -55,6 +55,28 @@
       choices: localChoices(),
     };
   }
+  function usageMenu(): Menu {
+    return {
+      title: '/usage',
+      path: 'usage',
+      revision: '',
+      help: 'Account usage and resets.',
+      choices: [
+        {
+          id: 'usage-analytics',
+          label: 'View analytics',
+          help: 'Open account usage history.',
+          next: 'usage/daily',
+        },
+        {
+          id: 'usage-resets',
+          label: 'View resets',
+          help: 'Inspect resets; redemption is available in the terminal.',
+          next: 'usage/reset',
+        },
+      ],
+    };
+  }
   function resetNavigation() {
     reviewDraft = null;
     confirmation = '';
@@ -73,6 +95,12 @@
     else oncomplete(query);
   }
   async function runLocal(path: string): Promise<boolean> {
+    if (path.startsWith('usage/')) {
+      finishLocal();
+      location.hash = path === 'usage/reset' ? '/quota/resets' : '/' + path;
+      return true;
+    }
+    if (path === 'usage') return false; // Open the local usage menu first.
     if (!localPaths.includes(path)) return false;
     if (
       path === 'copy' &&
@@ -88,8 +116,7 @@
       await operation;
     } else {
       finishLocal();
-      if (path === 'usage') location.hash = '/usage';
-      else if (path === 'resume') {
+      if (path === 'resume') {
         resumePicker.open = true;
         location.hash = '/sessions';
       } else if (path === 'subagents' || path === 'ps') {
@@ -436,6 +463,19 @@
     }
     if (
       event.key === 'Enter' &&
+      (menu?.path === '' || menu?.path === 'usage')
+    ) {
+      const usage = /^\/usage\s+(.+)$/i.exec(query.trim());
+      if (usage) {
+        const mode = usage[1].toLowerCase();
+        if (['daily', 'weekly', 'cumulative'].includes(mode))
+          void runLocal('usage/' + mode);
+        else notice = 'Usage: /usage [daily|weekly|cumulative]';
+        return;
+      }
+    }
+    if (
+      event.key === 'Enter' &&
       (menu?.path === '' || menu?.path === 'permissions') &&
       /^\/permissions\s+\S/.test(query.trim())
     ) {
@@ -554,8 +594,8 @@
     confirmation = '';
     expires = 0;
     notice = '';
-    if (localOnly) {
-      menu = localMenu();
+    if (localOnly || path === 'usage') {
+      menu = path === 'usage' ? usageMenu() : localMenu();
       selectedIndex = restore?.index ?? 0;
       busy = false;
       return;

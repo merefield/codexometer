@@ -14,13 +14,13 @@
     '/': Quota,
     '/quota/:view?': Quota,
     '/sessions/:id?': Sessions,
-    '/usage': Usage,
+    '/usage/:view?': Usage,
     '*': Missing,
   };
   const tabPaths = {
     quota: /^(?:\/|\/quota(?:\/[^/]+)?\/?)$/,
     sessions: /^\/sessions(?:\/[^/]+)?\/?$/,
-    usage: /^\/usage\/?$/,
+    usage: /^\/usage(?:\/[^/]+)?\/?$/,
   };
   let theme = $state('hacker');
   let starting = $state(true);

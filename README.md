@@ -1991,7 +1991,7 @@ read-only browser mode, except for the terminal-only `/commands` shortcut.
 
 | Command | Behaviour |
 | --- | --- |
-| `/usage` | Open Codexometer’s existing usage history. Quota/reset views retain their existing controls and confirmation. |
+| `/usage` | Choose **View analytics** or open the reset inventory; `/usage daily`, `/usage weekly` and `/usage cumulative` go straight to a chart. Reset redemption stays terminal-only and requires separate confirmation. |
 | `/copy` | Reuse the selected session’s Copy action, copying the full observed reply/activity text. Ineligible or missing text gives feedback. |
 | `/theme` | Choose and save a Codexometer display theme; terminal picker or existing browser theme selector. |
 | `/exit`, `/quit` | Quit the Codexometer terminal interface; in the browser, leave session detail for Sessions. Codex sessions and the browser server continue running. |

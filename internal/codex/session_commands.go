@@ -147,7 +147,7 @@ var localSessionCommandHelp = map[string]string{
 	"subagents":  "Inspect the selected session’s linked agents and their read-only transcripts.",
 	"ps":         "List the selected session’s background terminals without stopping anything.",
 	"statusline": "Choose fields for Codexometer’s detail footer. Saved display preferences only.",
-	"usage":      "Open Codexometer’s usage history. Existing quota and reset views remain available.",
+	"usage":      "View account usage or resets. Specify daily, weekly or cumulative to open a chart.",
 	"copy":       "Copy the selected session’s observed reply or activity using Codexometer’s copy control.",
 	"theme":      "Choose a Codexometer display theme. Saved local display preferences only.",
 	"exit":       "Leave this Codexometer interface. Codex sessions continue running.",
