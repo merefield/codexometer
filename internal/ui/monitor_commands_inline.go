@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -12,6 +13,11 @@ import (
 func (m Model) inlineCommandPrefix(path string) string {
 	if path == "goal/set" {
 		return "/goal "
+	}
+	if slug, ok := strings.CutPrefix(path, "model/"); ok && !strings.Contains(slug, "/") {
+		if model, err := url.PathUnescape(slug); err == nil {
+			return "/model " + model + " "
+		}
 	}
 	if strings.HasPrefix(path, "tier/") {
 		if m.monitorCommands.menu.Path == path && m.monitorCommands.menu.Picker {
@@ -193,6 +199,9 @@ func (m Model) updateInlineCommands(msg tea.Msg) (Model, tea.Cmd, bool) {
 			}
 			if p.menu.Path == "plan" && !p.detail && m.commandQuery() != "" {
 				return m.openMonitorCommands("plan " + m.commandQuery())
+			}
+			if !p.detail && strings.Contains(m.commandQuery(), "--") && (p.menu.Path == "model" || strings.HasPrefix(p.menu.Path, "model/")) {
+				return m.openMonitorCommands(m.monitorPrompt.input.Value())
 			}
 			if p.menu.Path == "goal" && !p.detail && m.commandQuery() != "" {
 				if choice, ok := m.commandChoice(); ok {

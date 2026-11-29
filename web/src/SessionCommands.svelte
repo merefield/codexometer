@@ -467,6 +467,17 @@
     }
     if (
       event.key === 'Enter' &&
+      /^\/model\s+\S/.test(query.trim()) &&
+      query.includes('--') &&
+      (menu?.path === '' ||
+        menu?.path === 'model' ||
+        menu?.path.startsWith('model/'))
+    ) {
+      void navigate(query.trim().slice(1));
+      return;
+    }
+    if (
+      event.key === 'Enter' &&
       (menu?.path === '' || menu?.path === 'goal') &&
       /^\/goal\s+\S/.test(query.trim())
     ) {
@@ -530,7 +541,7 @@
       return;
     }
     reviewDraft =
-      path.startsWith('permissions ') || path.startsWith('permissions/apply/')
+      /^(?:(permissions|model)(?: |\/apply\/)|plan(?: |\/send\/))/.test(path)
         ? query
         : null;
     const seq = ++request;

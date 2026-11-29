@@ -184,6 +184,9 @@ func (p *daemonStatusProvider) sessionCommands(ctx context.Context, id, path str
 	if prompt, ok := strings.CutPrefix(path, "plan "); ok {
 		path = "plan/send/" + url.PathEscape(prompt)
 	}
+	if args, ok := strings.CutPrefix(path, "model "); ok {
+		path = "model/apply/" + url.PathEscape(args)
+	}
 	if !ValidSessionCommandPath(path) {
 		return SessionCommandMenu{}, ErrSessionCommand
 	}
@@ -395,6 +398,18 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 				}
 				return m, nil
 			}
+			if strings.HasPrefix(path, "model/apply/") {
+				_, args, ok := SessionCommandInputValue(path)
+				if !ok {
+					return m, ErrSessionCommand
+				}
+				params, label, help, err := inlineModelSettings(args, current, models)
+				if err != nil {
+					return m, err
+				}
+				setting(label, help, params)
+				return m, nil
+			}
 			if len(parts) != 2 {
 				return m, ErrSessionCommand
 			}
@@ -573,9 +588,11 @@ func (p *daemonStatusProvider) ExecuteSessionCommand(ctx context.Context, id, pa
 				if effort, ok := o.params["effort"].(string); ok {
 					current.Effort = effort
 				}
-				current.Tier = nil
-				if tier, ok := o.params["serviceTier"].(string); ok {
-					current.Tier = &tier
+				if speed, set := o.params["serviceTier"]; set {
+					current.Tier = nil
+					if tier, ok := speed.(string); ok {
+						current.Tier = &tier
+					}
 				}
 				if changingModel {
 					// Discovery can outlive the original thread state. Active is
