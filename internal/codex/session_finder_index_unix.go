@@ -155,6 +155,9 @@ func (p *daemonStatusProvider) preloadSavedIndex(i *savedMetadataIndex) {
 }
 
 func (p *daemonStatusProvider) searchSaved(ctx context.Context, scope, cursor, query string) (SavedPage, error) {
+	if id := SavedSessionLookupID(query); id != "" {
+		return p.searchSavedID(ctx, scope, id)
+	}
 	needle := savedNameQuery(query)
 	i := p.savedIndex(scope, needle == "" && cursor == "")
 	if i == nil {
@@ -203,6 +206,25 @@ func (p *daemonStatusProvider) searchSaved(ctx context.Context, scope, cursor, q
 		}
 	}
 	if i.ctx.Err() != nil || ctx.Err() != nil {
+		return SavedPage{}, ErrSavedSessions
+	}
+	return page, nil
+}
+
+func (p *daemonStatusProvider) searchSavedID(ctx context.Context, scope, id string) (SavedPage, error) {
+	conn, generation, account, err := p.savedSessionAction(ctx, scope)
+	if err != nil {
+		return SavedPage{}, ErrSavedSessions
+	}
+	page, err := p.savedIDPage(ctx, conn, scope, id)
+	if err != nil {
+		return SavedPage{}, ErrSavedSessions
+	}
+	current, err := p.savedAccount(ctx, scope)
+	p.mu.Lock()
+	valid := p.connection == conn && p.savedScope == scope && p.commandGeneration == generation
+	p.mu.Unlock()
+	if err != nil || current != account || !valid {
 		return SavedPage{}, ErrSavedSessions
 	}
 	return page, nil

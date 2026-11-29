@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
@@ -101,9 +102,24 @@ func savedNameQuery(query string) string {
 	return savedNameKey(strings.Join(strings.Fields(query), " "))
 }
 
+// SavedSessionLookupID recognises a complete native ID, not a short prefix
+// that could be shared by several saved sessions.
+func SavedSessionLookupID(query string) string {
+	query = strings.TrimSpace(query)
+	if len(query) == 36 {
+		if id, err := uuid.Parse(query); err == nil {
+			return id.String()
+		}
+	}
+	return ""
+}
+
 // SavedSessionNameFilter is deliberately narrower than the live filter. Fold
 // Unicode case and normalise accents without replacing an accent with ASCII.
 func SavedSessionNameFilter(query string) func(SavedSession) bool {
+	if id := SavedSessionLookupID(query); id != "" {
+		return func(row SavedSession) bool { return row.ID == id }
+	}
 	needle := savedNameQuery(query)
 	return func(row SavedSession) bool {
 		return needle == "" || strings.Contains(savedNameKey(row.Name), needle)

@@ -134,6 +134,28 @@ func (p *resumeFinderProbe) ResumeSavedSession(_ context.Context, scope, cursor,
 	return nil
 }
 
+func TestInlineResumePrefillsNameAndResolvesOnlyFullIDsDirectly(t *testing.T) {
+	const id = "067ab230-2e8f-4715-8eed-6de534918a78"
+	for _, query := range []string{"My saved session", id} {
+		m := contextTestModel()
+		probe := &resumeFinderProbe{}
+		m.fetcher = probe
+		m.finder.setScope("scope")
+		m, _, _ = m.openMonitorCommands("/resume " + query)
+		if !m.finder.include || m.finder.query() != query {
+			t.Fatal("resume did not use the submitted argument", m.finder.query())
+		}
+		m, cmd, _ := m.updateSessionFinder(savedResult{scope: "scope", epoch: m.finder.epoch, page: codex.SavedPage{Sessions: []codex.SavedSession{{ID: id, Name: "My saved session"}}}})
+		if query == id {
+			if cmd == nil || m.finder.resumeID != id || cmd().(savedResult).err != nil || probe.resumed != id {
+				t.Fatal("a verified exact ID must enter the existing resume flow")
+			}
+		} else if cmd != nil || probe.resumed != "" || len(m.savedMatches()) != 1 {
+			t.Fatal("a name must remain a visible picker search")
+		}
+	}
+}
+
 func TestResumePickerReturnOpensLiveDetail(t *testing.T) {
 	m := contextTestModel()
 	probe := &resumeFinderProbe{}

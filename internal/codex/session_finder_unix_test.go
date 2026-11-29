@@ -12,6 +12,32 @@ import (
 	"time"
 )
 
+func TestInlineResumeUUIDUsesAccountScopedExactLookup(t *testing.T) {
+	const id = "067ab230-2e8f-4715-8eed-6de534918a78"
+	p, f := newQuotaDaemon(t)
+	f.catalogues = map[string]map[string]any{
+		"initialize":   {"userAgent": "codex/0.172.0 (Linux)"},
+		"account/read": {"account": map[string]string{"type": "chatgpt", "email": "example@example.test"}},
+		"thread/list":  {"data": []any{map[string]string{"id": id, "name": "Saved"}}},
+	}
+	ctx := t.Context()
+	if err := p.ensureConnected(ctx); err != nil {
+		t.Fatal(err)
+	}
+	p.mu.Lock()
+	scope := p.savedScope
+	p.mu.Unlock()
+	page, err := p.searchSaved(ctx, scope, "", id)
+	if err != nil || len(page.Sessions) != 1 || page.Sessions[0].ID != id || page.Next != "" {
+		t.Fatal(page, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.savedReads) != 1 || f.savedReads[0]["currentAccountOnly"] != true || f.savedReads[0]["includedThreadIds"].([]any)[0] != id || len(f.resumeReads) != 0 {
+		t.Fatal("ID lookup should be exact and read-only", f.savedReads, f.resumeReads)
+	}
+}
+
 func TestSavedBrowserOnlyReadsBoundedAccountHistory(t *testing.T) {
 	p, f := newQuotaDaemon(t)
 	f.catalogues = map[string]map[string]any{

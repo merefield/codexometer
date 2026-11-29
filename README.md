@@ -2037,7 +2037,7 @@ usage and does not change token totals, quota learning or API-EQ calculations.
 | --- | --- |
 | `/cd` | Change the selected session’s directory after review and confirmation while idle and with no queued messages. Absolute, session-relative and `~/` paths are supported; success is verified from running configuration. Retains thread ID/history; does not reproduce native project-config reload/fork. |
 | `/cwd`, `/pwd` | Read-only aliases showing the running session’s current directory, including during active turns. |
-| `/resume` | Search saved session names, preview completed turns and open the selected conversation on a shared Codex 0.170.0+ app-server signed in to ChatGPT. Browser preview is read-only; resuming requires write mode. |
+| `/resume` | Search, preview and resume saved sessions on a shared Codex 0.170.0+ app-server signed in to ChatGPT. `/resume <name>` filters the picker; `/resume <full-UUID>` targets the exact session using the usual resume confirmation policy. Browser preview is read-only; resuming requires write mode. |
 | `/subagents` | Inspect linked agents and their attributable completed turns without changing the parent composer or approval target. |
 | `/ps` | Show and refresh the connected session’s background terminals. This is read-only and does not stop processes. |
 | `/rename` | Edit the selected session’s saved name and apply it without a second confirmation by default. Uses Codex’s name API; works during an active turn and does not send a prompt or change model settings. |

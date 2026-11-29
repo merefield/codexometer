@@ -72,6 +72,11 @@ func (m *Model) finishLocalMonitorCommand() tea.Cmd {
 }
 
 func (m Model) runLocalMonitorCommand(path string) (Model, tea.Cmd, bool) {
+	if idOrName, ok := strings.CutPrefix(path, "resume "); ok {
+		m.finishLocalMonitorCommand()
+		cmd := m.openResumePicker(idOrName)
+		return m, cmd, true
+	}
 	if view, ok := strings.CutPrefix(path, "usage "); ok {
 		switch strings.ToLower(strings.TrimSpace(view)) {
 		case "daily", "weekly", "cumulative":

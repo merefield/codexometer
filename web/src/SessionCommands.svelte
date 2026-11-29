@@ -4,7 +4,7 @@
   import {
     controlRequest,
     live,
-    resumePicker,
+    openResumeSearch,
     sessionInspector,
   } from './state.svelte';
   import { statusLineUI, themeUI } from './preferences.svelte';
@@ -95,6 +95,12 @@
     else oncomplete(query);
   }
   async function runLocal(path: string): Promise<boolean> {
+    if (path === 'resume' || path.startsWith('resume ')) {
+      finishLocal();
+      openResumeSearch(path.slice(6));
+      location.hash = '/sessions';
+      return true;
+    }
     if (path.startsWith('usage/')) {
       finishLocal();
       location.hash = path === 'usage/reset' ? '/quota/resets' : '/' + path;
@@ -116,10 +122,7 @@
       await operation;
     } else {
       finishLocal();
-      if (path === 'resume') {
-        resumePicker.open = true;
-        location.hash = '/sessions';
-      } else if (path === 'subagents' || path === 'ps') {
+      if (path === 'subagents' || path === 'ps') {
         sessionInspector.kind = path === 'ps' ? 'terminals' : 'agents';
         sessionInspector.root = session;
       } else if (path === 'theme') themeUI.requests++;
@@ -465,6 +468,11 @@
       event.key === 'Enter' &&
       (menu?.path === '' || menu?.path === 'usage')
     ) {
+      const resume = /^\/resume\s+(.+)$/i.exec(query.trim());
+      if (resume && menu?.path === '') {
+        void runLocal('resume ' + resume[1]);
+        return;
+      }
       const usage = /^\/usage\s+(.+)$/i.exec(query.trim());
       if (usage) {
         const mode = usage[1].toLowerCase();

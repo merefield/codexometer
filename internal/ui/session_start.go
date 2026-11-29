@@ -75,9 +75,10 @@ func (m *Model) startDraftSession() tea.Cmd {
 		return nil
 	}
 	value := d.prompt.Value()
+	name, target, _ := codex.SplitSessionCommand(strings.TrimSpace(value))
 	switch {
-	case strings.EqualFold(strings.TrimSpace(value), "/resume"):
-		return m.openResumePicker()
+	case codex.IsSessionCommand(value) && strings.EqualFold(name, "resume"):
+		return m.openResumePicker(target)
 	case strings.TrimSpace(value) == "" || codex.IsSessionCommand(value):
 		d.notice = i18n.Text("Type a first message, or use /resume to open a saved session.")
 		return nil
