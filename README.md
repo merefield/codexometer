@@ -1991,7 +1991,7 @@ read-only browser mode, except for the terminal-only `/commands` shortcut.
 
 | Command | Behaviour |
 | --- | --- |
-| `/usage` | Open Codexometer’s existing usage history. Quota/reset views retain their existing controls and confirmation. |
+| `/usage` | Choose **View analytics** or open the reset inventory; `/usage daily`, `/usage weekly` and `/usage cumulative` go straight to a chart. Reset redemption stays terminal-only and requires separate confirmation. |
 | `/copy` | Reuse the selected session’s Copy action, copying the full observed reply/activity text. Ineligible or missing text gives feedback. |
 | `/theme` | Choose and save a Codexometer display theme; terminal picker or existing browser theme selector. |
 | `/exit`, `/quit` | Quit the Codexometer terminal interface; in the browser, leave session detail for Sessions. Codex sessions and the browser server continue running. |
@@ -2037,14 +2037,14 @@ usage and does not change token totals, quota learning or API-EQ calculations.
 | --- | --- |
 | `/cd` | Change the selected session’s directory after review and confirmation while idle and with no queued messages. Absolute, session-relative and `~/` paths are supported; success is verified from running configuration. Retains thread ID/history; does not reproduce native project-config reload/fork. |
 | `/cwd`, `/pwd` | Read-only aliases showing the running session’s current directory, including during active turns. |
-| `/resume` | Search saved session names, preview completed turns and open the selected conversation on a shared Codex 0.170.0+ app-server signed in to ChatGPT. Browser preview is read-only; resuming requires write mode. |
+| `/resume` | Search, preview and resume saved sessions on a shared Codex 0.170.0+ app-server signed in to ChatGPT. `/resume <name>` filters the picker; `/resume <full-UUID>` targets the exact session using the usual resume confirmation policy. Browser preview is read-only; resuming requires write mode. |
 | `/subagents` | Inspect linked agents and their attributable completed turns without changing the parent composer or approval target. |
 | `/ps` | Show and refresh the connected session’s background terminals. This is read-only and does not stop processes. |
 | `/rename` | Edit the selected session’s saved name and apply it without a second confirmation by default. Uses Codex’s name API; works during an active turn and does not send a prompt or change model settings. |
 | `/goal` | Inspect this session’s objective, official goal state and token budget/usage. Set an objective, edit it, pause, resume or clear it. Native forms `/goal <objective>`, `/goal edit`, `/goal pause`, `/goal resume` and `/goal clear` are supported. The Budget option (also `/goal budget <positive integer\|unlimited>`) changes the total goal-token budget. **Resume after quota recovery** arms a one-shot trigger for that goal. Mutations require confirmation by default. |
-| `/model` | Advertised models, their descriptions and supported reasoning levels. Save the next-turn setting in Codex immediately, even while a turn is running. Choosing a model resets its explicit speed override to the server default. |
+| `/model` | Advertised models, their descriptions and supported reasoning levels. Also accepts `/model [model-id] [--reasoning=<level>] [--speed=<tier>]`. Apply settings for subsequent turns, even during an active turn. Switching models without an explicit speed clears the previous model's speed override. |
 | Advertised speed commands, such as `/fast` | Show the default speed and every advertised tier in one list, initially highlighting the current speed. Up/Down highlights; **Enter APPLY** or clicking a choice applies it without a second confirmation by default. IDs and descriptions come from the current model's catalogue; no tier IDs are guessed. The changed speed is verified before success is reported. |
-| `/plan` | Advertised collaboration modes, using Codex's built-in mode instructions. |
+| `/plan` | Switch an idle session directly into native Plan mode. Use `/plan <prompt>` to send a prompt in Plan mode in one request. Requires the shared server to advertise Plan mode. |
 | `/permissions` | The same starter choices as Codex CLI: **Ask for approval**, **Approve for me**, **Full Access**, **Read Only**, then any custom profiles. Availability follows Codex's requirements. Also accepts `/permissions <profile-id> [--approval-policy=<policy>] [--reviewer=user\|auto_review]`. Changes are verified against the running session. |
 | `/approve` | Review a recently observed native Auto-review denial and record consent for **one retry of that exact action**. It does not run the action directly; the retry still passes through Auto-review. |
 | `/skills`, `/apps`, `/mcp`, `/hooks`, `/experimental` | **Browse-only** live inventories and supplied help, including MCP tool descriptions. Invoke/configure these through Codex. |
@@ -2267,10 +2267,15 @@ not retried automatically. Read-only web mode offers no command-control endpoint
 
 Codexometer uses a balanced confirmation policy by default. Explicit one-time
 approvals, replies, ordinary queue edits, Close All, `/rename`, model/reasoning
-selection, advertised speed changes such as `/fast`, and `/plan` apply immediately.
+selection, advertised speed changes such as `/fast`, `/plan` (with or without a
+prompt), and `/goal pause` apply immediately. Pausing a goal reports if it also
+cancels a pending scheduled resume.
 They still require an explicit action and a fresh, valid session capability.
 
-Broader permission grants, `/permissions`, `/cd`, quota-profile changes, native
+Selecting an already-active `/permissions` preset does nothing. Switching to a
+known narrower sandbox applies immediately only when the approval policy and
+reviewer do not make it easier to gain additional access. Broader or uncertain
+permission changes, `/cd`, quota-profile changes, native
 queue deletion, scheduled follow-ups and Send now, and broad/external benchmark
 launches keep their review steps. Terminal schedule forms retain their explicit
 Confirm Schedule / Save Changes action. Settings affect subsequent work; model
@@ -2279,7 +2284,7 @@ and speed choices can affect quota consumption or API cost.
 | Setting | Behaviour |
 |---|---|
 | Omitted | Balanced default: confirm higher-impact actions. |
-| `--confirmation none` | Skip extra confirmations, except quota-reset redemption and granting folder trust. Native denial inspection still precedes an explicit Apply action. |
+| `--confirmation none` | Skip extra confirmations, except quota-reset redemption, folder trust and Full Access. Native denial inspection still precedes an explicit Apply action. |
 | `--confirmation require` | Confirm every substantive action; navigation and viewing stay immediate. |
 
 ```sh
@@ -2287,7 +2292,7 @@ codexometer --confirmation none
 codexometer --web --web-control --confirmation require
 ```
 
-**Quota-reset redemption and granting folder trust always require confirmation.** Strict
+**Quota-reset redemption, granting folder trust and selecting Full Access always require confirmation.** Strict
 mode also reviews ordinary terminal replies, active-turn steer/queue/interrupt
 actions, queued-message edits and trigger deletion. Reviews bind the exact target,
 payload and live capability, expire, and can be cancelled without discarding the

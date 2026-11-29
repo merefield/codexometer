@@ -181,6 +181,12 @@ func (p *daemonStatusProvider) sessionCommands(ctx context.Context, id, path str
 	if directory, ok := strings.CutPrefix(path, "cd "); ok {
 		path = "cd/" + url.PathEscape(strings.TrimSpace(directory))
 	}
+	if prompt, ok := strings.CutPrefix(path, "plan "); ok {
+		path = "plan/send/" + url.PathEscape(prompt)
+	}
+	if args, ok := strings.CutPrefix(path, "model "); ok {
+		path = "model/apply/" + url.PathEscape(args)
+	}
 	if !ValidSessionCommandPath(path) {
 		return SessionCommandMenu{}, ErrSessionCommand
 	}
@@ -233,9 +239,17 @@ func normalizeCommandMenu(menu SessionCommandMenu) SessionCommandMenu {
 		}
 		o.Label, o.Help = commandLabel(o.Label), helpText(o.Help)
 		o.Unavailable = commandText(o.Unavailable)
-		o.ID = commandDigest([]any{o.Label, o.Help, o.Next, o.Unavailable, o.method, o.params})
+		o.NoOp = menu.Path == "permissions" && o.Selected && o.method != ""
+		if o.NoOp {
+			o.method, o.params = "", nil
+		}
+		o.ID = commandDigest([]any{o.Label, o.Help, o.Next, o.Unavailable, o.method, o.params, o.NoOp})
 		o.Action = o.method != ""
 		o.Reversible = reversibleSessionCommand(*o)
+		o.AlwaysConfirm = o.Action && o.params["permissions"] == ":danger-full-access"
+		o.DirectInBalanced = o.Action && (o.method == "turn/start" && strings.HasPrefix(menu.Path, "plan/send/") ||
+			o.method == "thread/goal/set" && isGoalPause(menu.Path) && o.params["status"] == "paused" ||
+			o.method == "thread/settings/update" && permissionChangeNarrows(menu.permissions, o.params))
 		if !seen[o.ID] {
 			unique = append(unique, *o)
 			seen[o.ID] = true
@@ -336,6 +350,8 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 		return p.permissionMenu(ctx, t, path)
 	case "approve":
 		return p.autoReviewMenu(t, path)
+	case "plan":
+		return p.planCommandMenu(ctx, t, path)
 	}
 	if parts[0] == "rename" {
 		m.Title = "/rename"
@@ -361,7 +377,7 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 		})
 		return m, nil
 	}
-	if parts[0] == "model" || parts[0] == "tier" || parts[0] == "plan" {
+	if parts[0] == "model" || parts[0] == "tier" {
 		current, err := p.readQuotaSession(ctx, t.ID)
 		if err != nil {
 			return m, err
@@ -372,10 +388,6 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 			params["threadId"] = t.ID
 			if parts[0] == "model" && !threadAcceptsModelSettings(t.Status.Type) {
 				m.Choices = append(m.Choices, SessionCommandChoice{Label: label, Help: help, Unavailable: "Session state unavailable; refresh before changing model."})
-				return
-			}
-			if !threadAcceptsFollowup(t.Status.Type) && parts[0] == "plan" {
-				m.Choices = append(m.Choices, SessionCommandChoice{Label: label, Help: help, Unavailable: "Waiting for idle. Refresh options when this turn finishes."})
 				return
 			}
 			m.Choices = append(m.Choices, SessionCommandChoice{Label: label, Help: help, method: "thread/settings/update", params: params})
@@ -391,6 +403,18 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 				for _, model := range models {
 					m.Choices = append(m.Choices, SessionCommandChoice{Label: model.Model, Help: model.Description, Next: "model/" + url.PathEscape(model.Model)})
 				}
+				return m, nil
+			}
+			if strings.HasPrefix(path, "model/apply/") {
+				_, args, ok := SessionCommandInputValue(path)
+				if !ok {
+					return m, ErrSessionCommand
+				}
+				params, label, help, err := inlineModelSettings(args, current, models)
+				if err != nil {
+					return m, err
+				}
+				setting(label, help, params)
 				return m, nil
 			}
 			if len(parts) != 2 {
@@ -441,31 +465,6 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 					return m, nil
 				}
 			}
-		case "plan":
-			m.Help = "Choose an advertised collaboration mode for subsequent turns. Uses Codex's built-in mode instructions, not a generated prompt."
-			rows, err := p.commandRows(ctx, "collaborationMode/list", map[string]any{})
-			if err != nil {
-				return m, err
-			}
-			for _, raw := range rows {
-				var v struct {
-					Name, Mode string
-					Model      *string
-					Effort     *string `json:"reasoning_effort"`
-				}
-				if json.Unmarshal(raw, &v) != nil || !commandSafe(v.Mode) {
-					continue
-				}
-				model, effort := current.Model, current.Effort
-				if v.Model != nil {
-					model = *v.Model
-				}
-				if v.Effort != nil {
-					effort = *v.Effort
-				}
-				setting(v.Name, v.Mode+" // "+model+" // "+effort, map[string]any{"collaborationMode": map[string]any{"mode": v.Mode, "settings": map[string]any{"model": model, "reasoning_effort": effort, "developer_instructions": nil}}})
-			}
-			return m, nil
 		}
 		return m, ErrSessionCommand
 	}
@@ -579,6 +578,9 @@ func (p *daemonStatusProvider) ExecuteSessionCommand(ctx context.Context, id, pa
 				}
 				return p.writeVerifiedPermissions(ctx, conn, id, permission, o.params)
 			}
+			if strings.HasPrefix(m.Path, "plan") {
+				return p.applyPlanCommand(ctx, conn, id, o)
+			}
 			if m.Picker || changingModel {
 				if m.settings == nil {
 					return ErrSessionCommand
@@ -593,9 +595,11 @@ func (p *daemonStatusProvider) ExecuteSessionCommand(ctx context.Context, id, pa
 				if effort, ok := o.params["effort"].(string); ok {
 					current.Effort = effort
 				}
-				current.Tier = nil
-				if tier, ok := o.params["serviceTier"].(string); ok {
-					current.Tier = &tier
+				if speed, set := o.params["serviceTier"]; set {
+					current.Tier = nil
+					if tier, ok := speed.(string); ok {
+						current.Tier = &tier
+					}
 				}
 				if changingModel {
 					// Discovery can outlive the original thread state. Active is

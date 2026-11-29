@@ -25,6 +25,20 @@
     resumeBusy?: boolean;
   } = $props();
   let query = $state('');
+  let lookup = '';
+  $effect(() => {
+    if (target || !resumePicker.argument) return;
+    const argument = resumePicker.argument;
+    const sameScope = resumePicker.scope === scope;
+    untrack(() => {
+      resumePicker.argument = '';
+      if (!sameScope) return;
+      query = argument;
+      lookup = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(argument)
+        ? argument.toLowerCase()
+        : '';
+    });
+  });
   let search = $state<HTMLInputElement>();
   let rows = $state<(SavedRow & { cursor: string })[]>([]);
   let next = $state('');
@@ -73,6 +87,24 @@
             .map((r) => ({ ...r, cursor: r.listCursor || cursor })),
         ];
         next = page.next !== cursor ? page.next || '' : '';
+        if (!cursor && lookup) {
+          const wanted = lookup;
+          lookup = '';
+          if (
+            query === term &&
+            term.toLowerCase() === wanted &&
+            rows.length === 1 &&
+            rows[0].id === wanted
+          ) {
+            if (liveIDs.has(wanted)) {
+              resumePicker.open = false;
+              location.hash = '/sessions/' + encodeURIComponent(wanted);
+            } else if (live.data?.control) {
+              id = wanted;
+              void resume(rows[0]);
+            }
+          }
+        }
       }
     } catch {
       if (!request.signal.aborted) {
@@ -187,7 +219,7 @@
     <h2>SAVED // SESSIONS</h2>
     <SessionSearch
       label="Search saved sessions"
-      placeholder="Search by session name"
+      placeholder="Search by name or full session ID"
       disabled={resumeLocked}
       bind:field={search}
       bind:value={query}

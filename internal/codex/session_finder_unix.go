@@ -160,7 +160,12 @@ func (p *daemonStatusProvider) resumeSaved(ctx context.Context, scope, cursor, i
 	if err != nil {
 		return ErrSavedSessions
 	}
-	if _, err := savedPageFor(ctx, p, scope, cursor, id); err != nil {
+	if SavedSessionLookupID(id) != "" {
+		page, err := p.savedIDPage(ctx, conn, scope, id)
+		if err != nil || len(page.Sessions) != 1 {
+			return ErrSavedSessions
+		}
+	} else if _, err := savedPageFor(ctx, p, scope, cursor, id); err != nil {
 		return ErrSavedSessions
 	}
 	if current, err := p.savedAccount(ctx, scope); err != nil || current != account {

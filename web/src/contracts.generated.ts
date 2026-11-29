@@ -58,10 +58,13 @@ export interface CommandChoice {
   label: string;
   help: string;
   next?: string;
+  unavailable?: string;
   action?: boolean;
   selected?: boolean;
   reversible?: boolean;
-  unavailable?: string;
+  directInBalanced?: boolean;
+  alwaysConfirm?: boolean;
+  noOp?: boolean;
 }
 
 export interface CommandMenu {
@@ -375,7 +378,7 @@ export const localCommands: CommandChoice[] = [
   {
     "id": "local-usage",
     "label": "/usage",
-    "help": "Open Codexometer’s usage history. Existing quota and reset views remain available.",
+    "help": "View account usage or resets. Specify daily, weekly or cumulative to open a chart.",
     "next": "usage"
   },
   {

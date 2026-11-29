@@ -30,6 +30,9 @@ func ValidSessionCommandPath(path string) bool {
 	if objective, direct := strings.CutPrefix(command, "goal "); direct {
 		return utf8.RuneCountInString(objective) <= SessionGoalInputLimit
 	}
+	if prompt, direct := strings.CutPrefix(command, "plan "); direct {
+		return utf8.RuneCountInString(prompt) <= sessionContextLimit
+	}
 	for _, family := range []struct {
 		name  string
 		limit int
@@ -38,6 +41,7 @@ func ValidSessionCommandPath(path string) bool {
 		{"cd", SessionDirectoryInputLimit},
 		{"goal/set", SessionGoalInputLimit},
 		{"goal/edit", SessionGoalInputLimit},
+		{"plan/send", sessionContextLimit},
 		{"goal/budget", 32},
 	} {
 		value, encoded := strings.CutPrefix(command, family.name+"/")
@@ -62,19 +66,26 @@ func ValidSessionCommandPath(path string) bool {
 // Command catalogues are interface-neutral, live and memory-only. Front ends
 // render metadata; they never manufacture RPC methods or permission profiles.
 type SessionCommandChoice struct {
-	ID       string `json:"id"`
-	Label    string `json:"label"`
-	Help     string `json:"help"`
-	Next     string `json:"next,omitempty"`
-	Action   bool   `json:"action,omitempty"`
-	Selected bool   `json:"selected,omitempty"`
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Help  string `json:"help"`
+	Next  string `json:"next,omitempty"`
+	// Unavailable explains a blocked action; empty with no Action can be browse-only help.
+	Unavailable string `json:"unavailable,omitempty"`
+
+	method string
+	params map[string]any
+
+	Action   bool `json:"action,omitempty"`
+	Selected bool `json:"selected,omitempty"`
 	// Reversible is set only for an explicit allowlist of session-local settings.
 	// Unknown actions and permission changes retain confirmation by default.
 	Reversible bool `json:"reversible,omitempty"`
-	// Unavailable explains a blocked action; an empty reason with no Action is genuine browse-only help.
-	Unavailable string `json:"unavailable,omitempty"`
-	method      string
-	params      map[string]any
+	// DirectInBalanced covers reviewed low-impact operations that aren't reversible.
+	DirectInBalanced bool `json:"directInBalanced,omitempty"`
+	// AlwaysConfirm protects sensitive choices even in confirmation mode none.
+	AlwaysConfirm bool `json:"alwaysConfirm,omitempty"`
+	NoOp          bool `json:"noOp,omitempty"` // Already active; selecting it requires no RPC.
 }
 
 // ParameterNames uses advertised navigation, never inferred RPC methods. The
@@ -141,7 +152,7 @@ var localSessionCommandHelp = map[string]string{
 	"subagents":  "Inspect the selected session’s linked agents and their read-only transcripts.",
 	"ps":         "List the selected session’s background terminals without stopping anything.",
 	"statusline": "Choose fields for Codexometer’s detail footer. Saved display preferences only.",
-	"usage":      "Open Codexometer’s usage history. Existing quota and reset views remain available.",
+	"usage":      "View account usage or resets. Specify daily, weekly or cumulative to open a chart.",
 	"copy":       "Copy the selected session’s observed reply or activity using Codexometer’s copy control.",
 	"theme":      "Choose a Codexometer display theme. Saved local display preferences only.",
 	"exit":       "Leave this Codexometer interface. Codex sessions continue running.",
@@ -183,9 +194,15 @@ var ErrSessionCommand = errors.New("command unavailable or session/options chang
 
 // Shared acknowledgements describe the native operation, not inferred execution
 // of an approved action. Keep terminal and browser wording aligned.
-func SessionCommandSuccess(path string, speed bool) string {
+func SessionCommandSuccess(path string, speed, disarmed bool) string {
 	if path == ScheduleGoalResumePath {
 		return "GOAL RESUME SCHEDULED"
+	}
+	if isGoalPause(path) {
+		if disarmed {
+			return "Goal paused. Scheduled resume cancelled."
+		}
+		return "Goal paused."
 	}
 	family, _, _ := strings.Cut(path, "/")
 	switch family {
@@ -199,6 +216,11 @@ func SessionCommandSuccess(path string, speed bool) string {
 		return "Goal updated."
 	case "approve":
 		return "Approval recorded for one retry. The retry still goes through Auto-review."
+	case "plan":
+		if strings.HasPrefix(path, "plan/send/") {
+			return "Plan-mode prompt sent."
+		}
+		return "Plan mode set for this session."
 	}
 	if speed {
 		return "Session speed changed. Applies to subsequent turns."

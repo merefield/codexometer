@@ -33,6 +33,7 @@ type sessionFinder struct {
 	filterOpen                     bool
 	scope, next, detail            string
 	resumeID                       string
+	lookupID                       string // One explicit /resume <UUID> submission.
 	selected                       string
 	resumeNotice                   string
 	epoch                          uint64
@@ -79,7 +80,7 @@ func (f *sessionFinder) clearHistory() {
 	f.include, f.loading, f.failed = false, false, false
 	f.detail, f.next = "", ""
 	f.rows, f.turns = nil, nil
-	f.resumeID = ""
+	f.resumeID, f.lookupID = "", ""
 	f.selected, f.resumeNotice = "", ""
 	f.index, f.scroll = 0, 0
 }
@@ -108,8 +109,13 @@ func (m *Model) focusFinder() tea.Cmd {
 	return f.editInput().Focus()
 }
 
-func (m *Model) openResumePicker() tea.Cmd {
-	return tea.Batch(m.beginResumePicker(), m.requestSaved("", ""))
+func (m *Model) openResumePicker(arguments ...string) tea.Cmd {
+	focus := m.beginResumePicker()
+	if len(arguments) != 0 {
+		m.finder.editInput().SetValue(strings.TrimSpace(arguments[0]))
+		m.finder.lookupID = codex.SavedSessionLookupID(m.finder.query())
+	}
+	return tea.Batch(focus, m.requestSaved("", ""))
 }
 
 func (m *Model) beginResumePicker() tea.Cmd {
@@ -630,6 +636,20 @@ func (m Model) updateSessionFinder(message tea.Msg) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		f.accept(r)
+		if f.include && r.scope == f.scope && r.epoch == f.epoch && r.id == "" && f.lookupID != "" {
+			id := f.lookupID
+			f.lookupID = "" // Never auto-select on a retry or after editing the search.
+			if !f.failed && codex.SavedSessionLookupID(f.query()) == id && len(f.rows) == 1 && f.rows[0].ID == id {
+				for _, row := range m.monitorSessionData {
+					if row.id == id && m.monitorSessionVisible(row) {
+						m.openLiveSessionDetail(id)
+						return m, nil, true
+					}
+				}
+				cmd := m.activateSaved(true)
+				return m, cmd, true
+			}
+		}
 		if f.include && f.selected == "" && r.scope == f.scope && r.epoch == f.epoch && r.id == "" {
 			f.selectIndex(m.savedMatches(), f.index)
 		}
@@ -775,6 +795,7 @@ func (m Model) updateSessionFinder(message tea.Msg) (Model, tea.Cmd, bool) {
 			f.input = &input
 			if old != f.query() {
 				if f.include {
+					f.lookupID = ""
 					f.index, f.selected = 0, ""
 					if _, cachedSearch := m.fetcher.(codex.SavedSessionSearchClient); cachedSearch {
 						f.stopRequest()

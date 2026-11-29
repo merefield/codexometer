@@ -31,6 +31,15 @@ func (m Model) localCommandsMenu() codex.SessionCommandMenu {
 
 func (m Model) localMonitorMenu(path string) (codex.SessionCommandMenu, bool) {
 	switch path {
+	case "usage":
+		menu := codex.SessionCommandMenu{Title: "/usage", Path: "usage", Help: "Account usage and resets. Use /usage daily, weekly or cumulative to jump to a chart.", Choices: []codex.SessionCommandChoice{
+			{ID: "usage-analytics", Label: "View analytics", Help: "Open account usage history.", Next: "usage/daily"},
+			{ID: "usage-reset", Label: "Redeem reset", Help: "Open the reset view. Nothing is redeemed without confirmation.", Next: "usage/reset"},
+		}}
+		if credits := m.snapshot.RateLimitResetCredits; credits != nil && credits.AvailableCount <= 0 {
+			menu.Choices[1].Unavailable = "No resets available."
+		}
+		return menu, true
 	case "statusline":
 		return m.statusLineMenu(), true
 	case "theme":
@@ -63,6 +72,20 @@ func (m *Model) finishLocalMonitorCommand() tea.Cmd {
 }
 
 func (m Model) runLocalMonitorCommand(path string) (Model, tea.Cmd, bool) {
+	if idOrName, ok := strings.CutPrefix(path, "resume "); ok {
+		m.finishLocalMonitorCommand()
+		cmd := m.openResumePicker(idOrName)
+		return m, cmd, true
+	}
+	if view, ok := strings.CutPrefix(path, "usage "); ok {
+		switch strings.ToLower(strings.TrimSpace(view)) {
+		case "daily", "weekly", "cumulative":
+			path = "usage/" + strings.ToLower(strings.TrimSpace(view))
+		default:
+			m.monitorPrompt.notice = "Usage: /usage [daily|weekly|cumulative]"
+			return m, nil, true
+		}
+	}
 	switch path {
 	case "subagents", "ps":
 		id := m.monitorContextTarget()
@@ -76,9 +99,15 @@ func (m Model) runLocalMonitorCommand(path string) (Model, tea.Cmd, bool) {
 		m.finishLocalMonitorCommand()
 		cmd := m.openResumePicker()
 		return m, cmd, true
-	case "usage":
+	case "usage/daily", "usage/weekly", "usage/cumulative", "usage/reset":
 		m.finishLocalMonitorCommand()
-		updated, cmd := m.pressViewTab(viewUsage)
+		view := viewUsage
+		if path == "usage/reset" {
+			view = viewResets
+		} else {
+			m.activateHistory(map[string]int{"usage/daily": 0, "usage/weekly": 1, "usage/cumulative": 2}[path])
+		}
+		updated, cmd := m.pressViewTab(view)
 		return updated.(Model), cmd, true
 	case "copy":
 		id := m.monitorContextTarget()

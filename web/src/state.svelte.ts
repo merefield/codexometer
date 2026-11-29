@@ -38,7 +38,12 @@ export type SavedPage = {
     prose?: ProseBlock[];
   }[];
 };
-export const resumePicker = $state({ open: false });
+export const resumePicker = $state({ open: false, argument: '', scope: '' });
+export function openResumeSearch(argument = '') {
+  resumePicker.argument = argument.trim().slice(0, 160);
+  resumePicker.scope = live.data?.savedScope || '';
+  resumePicker.open = true;
+}
 export const sessionLinks = $state({ ids: [] as string[], scope: '' });
 export type ThreadLinkPreview = {
   root: SavedRow;
@@ -374,6 +379,7 @@ export function connect(): () => void {
     browseSaved = undefined;
     resumeSaved = undefined;
     resumePicker.open = false;
+    resumePicker.argument = '';
     inspectSession = undefined;
     previewSessionLink = undefined;
     sessionLinks.ids = [];

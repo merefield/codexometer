@@ -77,12 +77,33 @@ func knownGoalStatus(status string) bool {
 	return false
 }
 
+const GoalPauseActivationPath = "goal/pause/apply"
+
+func isGoalPause(path string) bool { return path == "goal/pause" || path == GoalPauseActivationPath }
+
 // Input command paths have an explicit allowlist shared by adapters and views.
 // The value is URL-encoded as a single segment, including any literal slashes.
 func SessionCommandInputValue(path string) (parent, value string, ok bool) {
-	if encoded, found := strings.CutPrefix(path, "permissions/apply/"); found {
+	if path == GoalPauseActivationPath {
+		return "goal", "pause", true
+	}
+	for _, family := range []string{"plan", "model", "permissions"} {
+		if value, found := strings.CutPrefix(path, family+" "); found {
+			return family, value, true
+		}
+	}
+	if path == "plan/activate" {
+		return "plan", "", true
+	}
+	if encoded, found := strings.CutPrefix(path, "plan/send/"); found {
 		decoded, err := url.PathUnescape(encoded)
-		return "permissions", decoded, err == nil
+		return "plan", decoded, err == nil
+	}
+	for _, family := range []string{"permissions", "model"} {
+		if encoded, found := strings.CutPrefix(path, family+"/apply/"); found {
+			decoded, err := url.PathUnescape(encoded)
+			return family, decoded, err == nil
+		}
 	}
 	for _, prefix := range []string{"rename", "cd", "goal/set", "goal/edit", "goal/budget"} {
 		if encoded, found := strings.CutPrefix(path, prefix+"/"); found {

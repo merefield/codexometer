@@ -3,9 +3,14 @@
   import UsageReports from './UsageReports.svelte';
   import Graph from './Graph.svelte';
   import { usageRange } from './calendar';
+  let { params }: { params?: RegExpExecArray } = $props();
   let mode = $state('daily');
   let months = $state(12);
   let offset = $state(0);
+  $effect(() => {
+    mode = params?.[1] || 'daily';
+    offset = 0;
+  });
   let days = $derived.by(() => {
     const buckets = live.data?.usage?.dailyUsageBuckets;
     if (!buckets) return [];
@@ -34,13 +39,17 @@
     days.length ? new Date(days[0].date + 'T00:00:00Z').getUTCDay() : 0,
   );
   let bars = $derived.by(() => {
-    if (mode === 'monthly') {
+    if (mode === 'monthly' || mode === 'weekly') {
       const grouped = new Map<string, number>();
-      for (const day of days)
-        grouped.set(
-          day.date.slice(0, 7),
-          (grouped.get(day.date.slice(0, 7)) || 0) + day.tokens,
-        );
+      for (const day of days) {
+        const date = new Date(day.date + 'T00:00:00Z');
+        date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+        const key =
+          mode === 'weekly'
+            ? date.toISOString().slice(0, 10)
+            : day.date.slice(0, 7);
+        grouped.set(key, (grouped.get(key) || 0) + day.tokens);
+      }
       return [...grouped].map(([date, tokens]) => ({ date, tokens }));
     }
     let total = 0;
@@ -58,7 +67,7 @@
   not provided.
 </p>
 <nav class="secondary" aria-label="Usage view">
-  {#each [['daily', 'Daily'], ['monthly', 'Monthly'], ['cumulative', 'Cumulative'], ['breakdown', 'Breakdown'], ['periods', 'Windows']] as [value, label]}
+  {#each [['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['cumulative', 'Cumulative'], ['breakdown', 'Breakdown'], ['periods', 'Windows']] as [value, label]}
     <button
       class:active={mode === value}
       aria-pressed={mode === value}

@@ -96,7 +96,7 @@ func TestTypingSpaceOpensParameterMenuWithoutEnter(t *testing.T) {
 }
 
 func TestInlineSpaceDoesNotExecuteLocalActions(t *testing.T) {
-	for _, path := range []string{"quit", "exit", "copy", "usage"} {
+	for _, path := range []string{"quit", "exit", "copy"} {
 		t.Run(path, func(t *testing.T) {
 			m, _ := suggestionTestModel(t)
 			m.monitorSessionData[0].preview.Text = "Reply to copy"

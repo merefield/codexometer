@@ -4,7 +4,7 @@
   import {
     controlRequest,
     live,
-    resumePicker,
+    openResumeSearch,
     sessionInspector,
   } from './state.svelte';
   import { statusLineUI, themeUI } from './preferences.svelte';
@@ -30,6 +30,15 @@
     type CommandMenu as Menu,
   } from './contracts.generated';
   const localPaths = localCommands.map((choice) => choice.next);
+  function choiceNeedsConfirmation(choice: Choice): boolean {
+    return (
+      !!choice.alwaysConfirm ||
+      requiresConfirmation(
+        live.data?.confirmationMode,
+        !!(choice.reversible || choice.directInBalanced),
+      )
+    );
+  }
   function localChoices(): Choice[] {
     return localCommands.map((choice) =>
       ['exit', 'quit'].includes(choice.next || '')
@@ -47,6 +56,28 @@
       path: '',
       revision: '',
       choices: localChoices(),
+    };
+  }
+  function usageMenu(): Menu {
+    return {
+      title: '/usage',
+      path: 'usage',
+      revision: '',
+      help: 'Account usage and resets.',
+      choices: [
+        {
+          id: 'usage-analytics',
+          label: 'View analytics',
+          help: 'Open account usage history.',
+          next: 'usage/daily',
+        },
+        {
+          id: 'usage-resets',
+          label: 'View resets',
+          help: 'Inspect resets; redemption is available in the terminal.',
+          next: 'usage/reset',
+        },
+      ],
     };
   }
   function resetNavigation() {
@@ -67,6 +98,18 @@
     else oncomplete(query);
   }
   async function runLocal(path: string): Promise<boolean> {
+    if (path === 'resume' || path.startsWith('resume ')) {
+      finishLocal();
+      openResumeSearch(path.slice(6));
+      location.hash = '/sessions';
+      return true;
+    }
+    if (path.startsWith('usage/')) {
+      finishLocal();
+      location.hash = path === 'usage/reset' ? '/quota/resets' : '/' + path;
+      return true;
+    }
+    if (path === 'usage') return false; // Open the local usage menu first.
     if (!localPaths.includes(path)) return false;
     if (
       path === 'copy' &&
@@ -82,11 +125,7 @@
       await operation;
     } else {
       finishLocal();
-      if (path === 'usage') location.hash = '/usage';
-      else if (path === 'resume') {
-        resumePicker.open = true;
-        location.hash = '/sessions';
-      } else if (path === 'subagents' || path === 'ps') {
+      if (path === 'subagents' || path === 'ps') {
         sessionInspector.kind = path === 'ps' ? 'terminals' : 'agents';
         sessionInspector.root = session;
       } else if (path === 'theme') themeUI.requests++;
@@ -157,9 +196,10 @@
       return o.unavailable.startsWith('Waiting for idle.')
         ? ' // WAITING FOR IDLE'
         : ' // UNAVAILABLE';
-    return o.next ? ' →' : !o.action ? ' // HELP' : '';
+    return o.next ? ' →' : !o.action && !o.noOp ? ' // HELP' : '';
   }
   async function navigate(path: string, parentDraft?: string) {
+    if (/^goal\s+pause$/i.test(path)) path = 'goal/pause/apply';
     // A filtered slash suggestion opens the command directly, with no parent menu.
     if (menu && !(suggesting && filter))
       history = [
@@ -419,10 +459,7 @@
         event.key === 'Enter' &&
         reviewed &&
         menu?.path.startsWith('approve/') &&
-        !requiresConfirmation(
-          live.data?.confirmationMode,
-          !!selected.reversible,
-        )
+        !choiceNeedsConfirmation(selected)
       ) {
         void commit();
         return;
@@ -430,6 +467,24 @@
       if (event.key === 'Enter' && selected.action && !reviewed && !notice)
         void reviewChoice(selected);
       return; // Other reviewed changes still require C or a click.
+    }
+    if (
+      event.key === 'Enter' &&
+      (menu?.path === '' || menu?.path === 'usage')
+    ) {
+      const resume = /^\/resume\s+(.+)$/i.exec(query.trim());
+      if (resume && menu?.path === '') {
+        void runLocal('resume ' + resume[1]);
+        return;
+      }
+      const usage = /^\/usage\s+(.+)$/i.exec(query.trim());
+      if (usage) {
+        const mode = usage[1].toLowerCase();
+        if (['daily', 'weekly', 'cumulative'].includes(mode))
+          void runLocal('usage/' + mode);
+        else notice = 'Usage: /usage [daily|weekly|cumulative]';
+        return;
+      }
     }
     if (
       event.key === 'Enter' &&
@@ -452,6 +507,25 @@
             optionList?.children[selectedIndex] as HTMLElement | undefined
           )?.focus(),
         );
+      return;
+    }
+    if (
+      event.key === 'Enter' &&
+      (menu?.path === '' || menu?.path === 'plan') &&
+      /^\/plan\s+\S/.test(query.trim())
+    ) {
+      void navigate(query.trim().slice(1));
+      return;
+    }
+    if (
+      event.key === 'Enter' &&
+      /^\/model\s+\S/.test(query.trim()) &&
+      query.includes('--') &&
+      (menu?.path === '' ||
+        menu?.path === 'model' ||
+        menu?.path.startsWith('model/'))
+    ) {
+      void navigate(query.trim().slice(1));
       return;
     }
     if (
@@ -519,7 +593,9 @@
       return;
     }
     reviewDraft =
-      path.startsWith('permissions ') || path.startsWith('permissions/apply/')
+      /^(?:(permissions|model)(?: |\/apply\/)|plan(?: |\/send\/)|goal\/pause\/apply$)/.test(
+        path,
+      )
         ? query
         : null;
     const seq = ++request;
@@ -532,8 +608,8 @@
     confirmation = '';
     expires = 0;
     notice = '';
-    if (localOnly) {
-      menu = localMenu();
+    if (localOnly || path === 'usage') {
+      menu = path === 'usage' ? usageMenu() : localMenu();
       selectedIndex = restore?.index ?? 0;
       busy = false;
       return;
@@ -596,20 +672,27 @@
   }
   async function choose(o: Choice) {
     if (o.unavailable || busy) return;
+    if (o.noOp) {
+      finishLocal();
+      dismissedQuery = null; // It completed, so retyping the same command may reopen it.
+      return;
+    }
     if (o.next && (await runLocal(o.next))) return;
     if (notice) return;
     if (menu?.picker) {
       highlight(choices.findIndex((choice) => choice.id === o.id));
-      if (
-        o.action &&
-        !requiresConfirmation(live.data?.confirmationMode, !!o.reversible)
-      )
-        await reviewChoice(o);
+      if (o.action && !choiceNeedsConfirmation(o)) await reviewChoice(o);
       else optionList?.focus();
       return;
     }
     if (o.next) {
-      await navigate(o.next);
+      const path =
+        o.next === 'plan'
+          ? 'plan/activate'
+          : o.next === 'goal/pause'
+            ? 'goal/pause/apply'
+            : o.next;
+      await navigate(path);
       return;
     }
     await reviewChoice(o);
@@ -628,7 +711,7 @@
       menu.path.startsWith('approve/') &&
       selected?.id === o.id &&
       reviewed &&
-      !requiresConfirmation(live.data?.confirmationMode, !!o.reversible)
+      !choiceNeedsConfirmation(o)
     ) {
       await commit();
       return;
@@ -636,7 +719,7 @@
     const direct =
       o.action &&
       !menu.path.startsWith('approve/') &&
-      !requiresConfirmation(live.data?.confirmationMode, !!o.reversible);
+      !choiceNeedsConfirmation(o);
     if (menu.picker) {
       if (reviewed && stagedChoice === o.id) return;
       stagedChoice = o.id;
@@ -734,7 +817,9 @@
       disabled={busy || (unavailable && !localOnly)}
       title={o.help}
       aria-label={o.label +
-        (picking && o.selected ? ' // CURRENT' : '') +
+        ((picking || menu?.path === 'permissions') && o.selected
+          ? ' // CURRENT'
+          : '') +
         availability(o)}
       class:suggested={selectedIndex === index}
       onfocus={() => {
@@ -745,7 +830,9 @@
         void choose(o);
       }}
       ><span class="command-name">{o.label}</span><span class="command-tail"
-        >{picking && o.selected ? ' // CURRENT' : ''}{availability(o)}</span
+        >{(picking || menu?.path === 'permissions') && o.selected
+          ? ' // CURRENT'
+          : ''}{availability(o)}</span
       >{#if menu?.path === '' || picking}<span class="command-help"
           >{o.help}</span
         >{/if}</button
@@ -898,7 +985,7 @@
                 : 'ENTER REVIEW'}</button
             >
           {:else if currentChoice?.action && !currentChoice.unavailable}
-            {#if reviewed && requiresConfirmation(live.data?.confirmationMode, !!currentChoice.reversible)}<button
+            {#if reviewed && choiceNeedsConfirmation(currentChoice)}<button
                 data-command-confirm
                 onclick={commit}
                 disabled={busy || (unavailable && !localOnly)}
@@ -909,14 +996,11 @@
                   if (currentChoice) void reviewChoice(currentChoice);
                 }}
                 disabled={busy || (unavailable && !localOnly)}
-                >{!requiresConfirmation(
-                  live.data?.confirmationMode,
-                  !!currentChoice.reversible,
-                )
+                >{!choiceNeedsConfirmation(currentChoice)
                   ? 'ENTER APPLY'
                   : 'ENTER REVIEW'}</button
               >{/if}
-          {:else if !selected && currentChoice && !currentChoice.unavailable}<button
+          {:else if !selected && currentChoice && !currentChoice.unavailable && !currentChoice.noOp}<button
               onclick={() => {
                 if (currentChoice) void choose(currentChoice);
               }}

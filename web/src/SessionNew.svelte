@@ -3,6 +3,7 @@
   import {
     ControlRejected,
     live,
+    openResumeSearch,
     resumePicker,
     startSession,
   } from './state.svelte';
@@ -51,8 +52,8 @@
   async function send() {
     if (!available || !startSession || busy || pendingID || uncertainty) return;
     const value = prompt.trim();
-    if (value.toLowerCase() === '/resume') {
-      resumePicker.open = true;
+    if (/^\/resume(?:\s|$)/i.test(value)) {
+      openResumeSearch(value.slice(7));
       return;
     }
     if (!value || (value.startsWith('/') && !value.startsWith('//'))) {
@@ -151,9 +152,8 @@
     <button disabled={locked || !available} onclick={() => void send()}
       >Send first message</button
     >
-    <button
-      disabled={locked || !available}
-      onclick={() => (resumePicker.open = true)}>Saved sessions</button
+    <button disabled={locked || !available} onclick={() => openResumeSearch()}
+      >Saved sessions</button
     >
   {/if}
   {#if firstMessageRejected && readyToOpen}

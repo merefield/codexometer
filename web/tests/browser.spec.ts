@@ -1574,9 +1574,11 @@ test('goal objective, budget and lifecycle commands retain explicit confirmation
         path: q.path,
         revision: 'goal',
         help: 'Changing active goals can start work and consume quota.',
-        inputReview: ['goal/set/', 'goal/edit/', 'goal/budget/'].some(
-          (prefix) => q.path.startsWith(prefix),
-        ),
+        inputReview:
+          q.path === 'goal/pause/apply' ||
+          ['goal/set/', 'goal/edit/', 'goal/budget/'].some((prefix) =>
+            q.path.startsWith(prefix),
+          ),
         choices: [
           {
             id: 'change',
@@ -1626,7 +1628,7 @@ test('goal objective, budget and lifecycle commands retain explicit confirmation
       await panel
         .getByRole('button', { name: labels[name] + ' →', exact: true })
         .click();
-    let path = 'goal/' + name;
+    let path = name === 'pause' ? 'goal/pause/apply' : 'goal/' + name;
     if (['set', 'edit', 'budget'].includes(name)) {
       const input = panel.getByRole('textbox', {
         name:
@@ -1638,7 +1640,7 @@ test('goal objective, budget and lifecycle commands retain explicit confirmation
       await input.fill(value);
       await input.press('Enter');
       path += '/' + encodeURIComponent(value);
-    } else
+    } else if (name !== 'pause')
       await panel
         .getByRole('button', { name: 'Apply goal change', exact: true })
         .click();
@@ -2545,6 +2547,100 @@ test('inline permission Enter is consumed and guarded during review', async ({
     });
   expect(repeated).toBe(true);
   expect(paths.filter((p) => p === command.slice(1))).toHaveLength(1);
+});
+
+test('Balanced skips only the extra review for a narrowing permission preset', async ({
+  page,
+  pairingURL,
+}) => {
+  await mockActions(page, 'prompt', false, true, 'balanced');
+  const requests: string[] = [];
+  await page.route('**/api/control/commands', async (route) => {
+    const { command } = route.request().postDataJSON();
+    if (command.mode !== 'list') {
+      requests.push(command.mode);
+      await route.fulfill({
+        json:
+          command.mode === 'prepare'
+            ? {
+                confirmation: 'bound-choice',
+                expires: new Date(Date.now() + 30000).toISOString(),
+              }
+            : { message: 'Settings updated.' },
+      });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        title: '/permissions',
+        path: command.path,
+        revision: 'r',
+        help: 'Native permissions',
+        choices: command.path
+          ? [
+              {
+                id: 'current',
+                label: 'Ask for approval',
+                selected: true,
+                noOp: true,
+                help: 'Already active',
+              },
+              {
+                id: 'narrow',
+                label: 'Read Only',
+                action: true,
+                directInBalanced: true,
+                help: 'Narrower sandbox',
+              },
+              {
+                id: 'full',
+                label: 'Full Access',
+                action: true,
+                alwaysConfirm: true,
+                help: 'Requires review',
+              },
+            ]
+          : [
+              {
+                id: 'permissions',
+                label: '/permissions',
+                next: 'permissions',
+                help: 'Permission presets',
+              },
+            ],
+      },
+    });
+  });
+  await page.goto(pairingURL);
+  await page.evaluate(() => {
+    location.hash = '/sessions/parent';
+  });
+  const editor = page
+    .locator('.detail-workspace')
+    .getByRole('textbox', { name: 'Follow-up message' });
+  const panel = page.getByRole('region', { name: 'Session slash commands' });
+  const open = async () => {
+    await editor.fill('/permissions');
+    await panel
+      .getByRole('button', { name: '/permissions →', exact: true })
+      .click();
+  };
+  await open();
+  await panel
+    .getByRole('button', { name: 'Ask for approval // CURRENT', exact: true })
+    .click();
+  await expect(editor).toHaveValue('');
+  expect(requests).toEqual([]);
+  await open();
+  await panel.getByRole('button', { name: 'Read Only', exact: true }).click();
+  await expect(editor).toHaveValue('');
+  expect(requests).toEqual(['prepare', 'commit']);
+  await open();
+  await panel.getByRole('button', { name: 'Full Access', exact: true }).click();
+  await expect(
+    panel.getByRole('button', { name: 'C CONFIRM CHANGE', exact: true }),
+  ).toBeVisible();
+  expect(requests).toEqual(['prepare', 'commit', 'prepare']);
 });
 
 for (const pending of [false, true])
@@ -3979,20 +4075,31 @@ test('main tabs match only declared route shapes', async ({
   await page.goto(pairingURL);
   await expect(page.getByRole('meter').first()).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  for (const [path, tab] of [
+  for (const [path, tab, usageView] of [
     ['/', 'QUOTA'],
     ['/quota', 'QUOTA'],
     ['/quota/pie', 'QUOTA'],
     ['/sessions', 'SESSIONS'],
     ['/sessions/example', 'SESSIONS'],
-    ['/usage', 'USAGE'],
-    ['/usage/', 'USAGE'],
+    ['/usage', 'USAGE', 'Daily'],
+    ['/usage/weekly', 'USAGE', 'Weekly'],
+    ['/usage/cumulative', 'USAGE', 'Cumulative'],
+    ['/usage/daily', 'USAGE', 'Daily'],
+    ['/usage/weekly/', 'USAGE', 'Weekly'],
+    ['/usage/', 'USAGE', 'Daily'],
   ]) {
     await page.evaluate((path) => {
       location.hash = path;
     }, path);
     await expect(nav.locator('[aria-current="page"]')).toHaveText(tab);
     await expect(nav.locator('.active')).toHaveText(tab);
+    if (usageView) {
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Usage view' })
+          .getByRole('button', { name: usageView, exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+    }
   }
   for (const path of [
     '/usage-old',
@@ -6380,8 +6487,40 @@ for (const control of [false, true]) {
           .getByRole('button', { name: '/' + command + ' →', exact: true })
           .click();
       }
-      if (command === 'usage') await expect(page).toHaveURL(/#\/usage$/);
-      else if (command === 'exit' || command === 'quit') {
+      if (command === 'usage') {
+        await expect(
+          panel.getByRole('button', { name: 'View resets →', exact: true }),
+        ).toBeVisible();
+        await panel
+          .getByRole('button', { name: 'View analytics →', exact: true })
+          .click();
+        await expect(page).toHaveURL(/#\/usage\/daily$/);
+        await expect(
+          page
+            .getByRole('navigation', { name: 'Usage view' })
+            .getByRole('button', {
+              name: 'Daily',
+              exact: true,
+            }),
+        ).toHaveAttribute('aria-pressed', 'true');
+
+        await page.evaluate(() => {
+          location.hash = '/sessions/parent';
+        });
+        await panel
+          .getByRole('button', { name: '/ COMMANDS', exact: true })
+          .click();
+        await panel
+          .getByRole('button', { name: '/usage →', exact: true })
+          .click();
+        await panel
+          .getByRole('button', { name: 'View resets →', exact: true })
+          .click();
+        await expect(page).toHaveURL(/#\/quota\/resets$/);
+        await expect(
+          page.getByText('Use the terminal to redeem a reset.'),
+        ).toBeVisible();
+      } else if (command === 'exit' || command === 'quit') {
         await expect(page).toHaveURL(/#\/sessions$/);
         await expect(page.locator('.full-detail')).toHaveCount(0);
       } else if (command === 'copy') {

@@ -191,3 +191,18 @@ func TestInlinePermissionsQuotedProfileUsesNativeParser(t *testing.T) {
 		}
 	}
 }
+
+func TestFullAccessAlwaysRequiresExplicitConfirmation(t *testing.T) {
+	m, _ := commandTestModel(t)
+	m.confirmations.Mode = confirmation.None
+	m.monitorCommands.menu.Path = "permissions"
+	m.monitorCommands.menu.Choices = []codex.SessionCommandChoice{{Label: "Full Access", Action: true, AlwaysConfirm: true, Selected: true}}
+	row := m.monitorCommandRows(80, 12)[0]
+	if !strings.Contains(row.text, "CURRENT") {
+		t.Fatal("current preset missing", row)
+	}
+	next, cmd, _ := m.chooseMonitorCommand()
+	if cmd != nil || !next.monitorCommands.detail {
+		t.Fatal("Full Access skipped its required confirmation")
+	}
+}
