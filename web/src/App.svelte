@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import type { Component } from 'svelte';
   import Router, { router } from 'svelte-spa-router';
   import { connect, live } from './state.svelte';
   import Quota from './Quota.svelte';
@@ -10,17 +11,18 @@
   import Startup from './Startup.svelte';
   import { preferences, savePreferences, themeUI } from './preferences.svelte';
 
-  const routes = {
-    '/': Quota,
-    '/quota/:view?': Quota,
-    '/sessions/:id?': Sessions,
-    '/usage/:view?': Usage,
-    '*': Missing,
-  };
+  const usagePath = /^\/usage(?:\/(daily|weekly|cumulative))?\/?$/;
+  const routes = new Map<string | RegExp, Component>([
+    ['/', Quota],
+    ['/quota/:view?', Quota],
+    ['/sessions/:id?', Sessions],
+    [usagePath, Usage],
+    ['*', Missing],
+  ]);
   const tabPaths = {
     quota: /^(?:\/|\/quota(?:\/[^/]+)?\/?)$/,
     sessions: /^\/sessions(?:\/[^/]+)?\/?$/,
-    usage: /^\/usage(?:\/[^/]+)?\/?$/,
+    usage: usagePath,
   };
   let theme = $state('hacker');
   let starting = $state(true);

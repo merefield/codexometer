@@ -3,16 +3,14 @@
   import UsageReports from './UsageReports.svelte';
   import Graph from './Graph.svelte';
   import { usageRange } from './calendar';
-  let { params = {} }: { params?: { view?: string } } = $props();
+  let { params }: { params?: RegExpExecArray } = $props();
   let mode = $state('daily');
-  $effect(() => {
-    if (['daily', 'weekly', 'cumulative'].includes(params.view || '')) {
-      mode = params.view!;
-      offset = 0;
-    }
-  });
   let months = $state(12);
   let offset = $state(0);
+  $effect(() => {
+    mode = params?.[1] || 'daily';
+    offset = 0;
+  });
   let days = $derived.by(() => {
     const buckets = live.data?.usage?.dailyUsageBuckets;
     if (!buckets) return [];

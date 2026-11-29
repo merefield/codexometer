@@ -4075,20 +4075,31 @@ test('main tabs match only declared route shapes', async ({
   await page.goto(pairingURL);
   await expect(page.getByRole('meter').first()).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  for (const [path, tab] of [
+  for (const [path, tab, usageView] of [
     ['/', 'QUOTA'],
     ['/quota', 'QUOTA'],
     ['/quota/pie', 'QUOTA'],
     ['/sessions', 'SESSIONS'],
     ['/sessions/example', 'SESSIONS'],
-    ['/usage', 'USAGE'],
-    ['/usage/', 'USAGE'],
+    ['/usage', 'USAGE', 'Daily'],
+    ['/usage/weekly', 'USAGE', 'Weekly'],
+    ['/usage/cumulative', 'USAGE', 'Cumulative'],
+    ['/usage/daily', 'USAGE', 'Daily'],
+    ['/usage/weekly/', 'USAGE', 'Weekly'],
+    ['/usage/', 'USAGE', 'Daily'],
   ]) {
     await page.evaluate((path) => {
       location.hash = path;
     }, path);
     await expect(nav.locator('[aria-current="page"]')).toHaveText(tab);
     await expect(nav.locator('.active')).toHaveText(tab);
+    if (usageView) {
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Usage view' })
+          .getByRole('button', { name: usageView, exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+    }
   }
   for (const path of [
     '/usage-old',
@@ -6476,8 +6487,40 @@ for (const control of [false, true]) {
           .getByRole('button', { name: '/' + command + ' →', exact: true })
           .click();
       }
-      if (command === 'usage') await expect(page).toHaveURL(/#\/usage$/);
-      else if (command === 'exit' || command === 'quit') {
+      if (command === 'usage') {
+        await expect(
+          panel.getByRole('button', { name: 'View resets →', exact: true }),
+        ).toBeVisible();
+        await panel
+          .getByRole('button', { name: 'View analytics →', exact: true })
+          .click();
+        await expect(page).toHaveURL(/#\/usage\/daily$/);
+        await expect(
+          page
+            .getByRole('navigation', { name: 'Usage view' })
+            .getByRole('button', {
+              name: 'Daily',
+              exact: true,
+            }),
+        ).toHaveAttribute('aria-pressed', 'true');
+
+        await page.evaluate(() => {
+          location.hash = '/sessions/parent';
+        });
+        await panel
+          .getByRole('button', { name: '/ COMMANDS', exact: true })
+          .click();
+        await panel
+          .getByRole('button', { name: '/usage →', exact: true })
+          .click();
+        await panel
+          .getByRole('button', { name: 'View resets →', exact: true })
+          .click();
+        await expect(page).toHaveURL(/#\/quota\/resets$/);
+        await expect(
+          page.getByText('Use the terminal to redeem a reset.'),
+        ).toBeVisible();
+      } else if (command === 'exit' || command === 'quit') {
         await expect(page).toHaveURL(/#\/sessions$/);
         await expect(page.locator('.full-detail')).toHaveCount(0);
       } else if (command === 'copy') {
