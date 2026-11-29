@@ -200,6 +200,51 @@ func reviewerName(reviewer string) string {
 	return reviewer
 }
 
+// Only order built-in sandboxes. Custom profiles, unknown policy, and a
+// switch to an automatic reviewer must still go through explicit review.
+func permissionChangeNarrows(current *sessionPermissions, params map[string]any) bool {
+	if current == nil || current.Profile == nil {
+		return false
+	}
+	for key := range params {
+		switch key {
+		case "threadId", "permissions", "approvalPolicy", "approvalsReviewer":
+		default:
+			return false
+		}
+	}
+	profiles := map[string]int{":read-only": 1, ":workspace": 2, ":danger-full-access": 3}
+	target, _ := params["permissions"].(string)
+	from, to := profiles[current.Profile.ID], profiles[target]
+	if to == 0 || to >= from {
+		return false
+	}
+	var policy string
+	if json.Unmarshal(current.Policy, &policy) != nil {
+		return false
+	}
+	newPolicy := policy
+	if value, set := params["approvalPolicy"]; set {
+		raw, ok := value.(json.RawMessage)
+		if !ok || json.Unmarshal(raw, &newPolicy) != nil {
+			return false
+		}
+	}
+	// On Request is not generally a tightening from Never: in a sandbox it
+	// can let a user grant access that used to be denied without prompting.
+	if newPolicy != policy && !(from == 3 && policy == "never" && newPolicy == "on-request") {
+		return false
+	}
+	if policy != "on-request" && policy != "never" {
+		return false
+	}
+	reviewer := current.Reviewer
+	if value, set := params["approvalsReviewer"]; set {
+		reviewer, _ = value.(string)
+	}
+	return reviewer == "user" && (current.Reviewer == "user" || current.Reviewer == "auto_review")
+}
+
 type permissionProfileOption struct {
 	ID, Description string
 	Allowed         bool

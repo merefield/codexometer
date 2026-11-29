@@ -33,7 +33,10 @@
   function choiceNeedsConfirmation(choice: Choice): boolean {
     return (
       !!choice.alwaysConfirm ||
-      requiresConfirmation(live.data?.confirmationMode, !!choice.reversible)
+      requiresConfirmation(
+        live.data?.confirmationMode,
+        !!(choice.reversible || choice.directInBalanced),
+      )
     );
   }
   function localChoices(): Choice[] {
@@ -193,9 +196,10 @@
       return o.unavailable.startsWith('Waiting for idle.')
         ? ' // WAITING FOR IDLE'
         : ' // UNAVAILABLE';
-    return o.next ? ' →' : !o.action ? ' // HELP' : '';
+    return o.next ? ' →' : !o.action && !o.noOp ? ' // HELP' : '';
   }
   async function navigate(path: string, parentDraft?: string) {
+    if (/^goal\s+pause$/i.test(path)) path = 'goal/pause/apply';
     // A filtered slash suggestion opens the command directly, with no parent menu.
     if (menu && !(suggesting && filter))
       history = [
@@ -589,7 +593,9 @@
       return;
     }
     reviewDraft =
-      /^(?:(permissions|model)(?: |\/apply\/)|plan(?: |\/send\/))/.test(path)
+      /^(?:(permissions|model)(?: |\/apply\/)|plan(?: |\/send\/)|goal\/pause\/apply$)/.test(
+        path,
+      )
         ? query
         : null;
     const seq = ++request;
@@ -666,6 +672,11 @@
   }
   async function choose(o: Choice) {
     if (o.unavailable || busy) return;
+    if (o.noOp) {
+      finishLocal();
+      dismissedQuery = null; // It completed, so retyping the same command may reopen it.
+      return;
+    }
     if (o.next && (await runLocal(o.next))) return;
     if (notice) return;
     if (menu?.picker) {
@@ -675,7 +686,13 @@
       return;
     }
     if (o.next) {
-      await navigate(o.next === 'plan' ? 'plan/activate' : o.next);
+      const path =
+        o.next === 'plan'
+          ? 'plan/activate'
+          : o.next === 'goal/pause'
+            ? 'goal/pause/apply'
+            : o.next;
+      await navigate(path);
       return;
     }
     await reviewChoice(o);
@@ -983,7 +1000,7 @@
                   ? 'ENTER APPLY'
                   : 'ENTER REVIEW'}</button
               >{/if}
-          {:else if !selected && currentChoice && !currentChoice.unavailable}<button
+          {:else if !selected && currentChoice && !currentChoice.unavailable && !currentChoice.noOp}<button
               onclick={() => {
                 if (currentChoice) void choose(currentChoice);
               }}

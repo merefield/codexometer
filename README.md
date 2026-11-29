@@ -2044,7 +2044,7 @@ usage and does not change token totals, quota learning or API-EQ calculations.
 | `/goal` | Inspect this session’s objective, official goal state and token budget/usage. Set an objective, edit it, pause, resume or clear it. Native forms `/goal <objective>`, `/goal edit`, `/goal pause`, `/goal resume` and `/goal clear` are supported. The Budget option (also `/goal budget <positive integer\|unlimited>`) changes the total goal-token budget. **Resume after quota recovery** arms a one-shot trigger for that goal. Mutations require confirmation by default. |
 | `/model` | Advertised models, their descriptions and supported reasoning levels. Also accepts `/model [model-id] [--reasoning=<level>] [--speed=<tier>]`. Apply settings for subsequent turns, even during an active turn. Switching models without an explicit speed clears the previous model's speed override. |
 | Advertised speed commands, such as `/fast` | Show the default speed and every advertised tier in one list, initially highlighting the current speed. Up/Down highlights; **Enter APPLY** or clicking a choice applies it without a second confirmation by default. IDs and descriptions come from the current model's catalogue; no tier IDs are guessed. The changed speed is verified before success is reported. |
-| `/plan` | Switch an idle session directly into native Plan mode. Use `/plan <prompt>` to review and send a prompt in Plan mode in one request. Requires the shared server to advertise Plan mode. |
+| `/plan` | Switch an idle session directly into native Plan mode. Use `/plan <prompt>` to send a prompt in Plan mode in one request. Requires the shared server to advertise Plan mode. |
 | `/permissions` | The same starter choices as Codex CLI: **Ask for approval**, **Approve for me**, **Full Access**, **Read Only**, then any custom profiles. Availability follows Codex's requirements. Also accepts `/permissions <profile-id> [--approval-policy=<policy>] [--reviewer=user\|auto_review]`. Changes are verified against the running session. |
 | `/approve` | Review a recently observed native Auto-review denial and record consent for **one retry of that exact action**. It does not run the action directly; the retry still passes through Auto-review. |
 | `/skills`, `/apps`, `/mcp`, `/hooks`, `/experimental` | **Browse-only** live inventories and supplied help, including MCP tool descriptions. Invoke/configure these through Codex. |
@@ -2267,10 +2267,15 @@ not retried automatically. Read-only web mode offers no command-control endpoint
 
 Codexometer uses a balanced confirmation policy by default. Explicit one-time
 approvals, replies, ordinary queue edits, Close All, `/rename`, model/reasoning
-selection, advertised speed changes such as `/fast`, and `/plan` apply immediately.
+selection, advertised speed changes such as `/fast`, `/plan` (with or without a
+prompt), and `/goal pause` apply immediately. Pausing a goal reports if it also
+cancels a pending scheduled resume.
 They still require an explicit action and a fresh, valid session capability.
 
-Broader permission grants, `/permissions`, `/cd`, quota-profile changes, native
+Selecting an already-active `/permissions` preset does nothing. Switching to a
+known narrower sandbox applies immediately only when the approval policy and
+reviewer do not make it easier to gain additional access. Broader or uncertain
+permission changes, `/cd`, quota-profile changes, native
 queue deletion, scheduled follow-ups and Send now, and broad/external benchmark
 launches keep their review steps. Terminal schedule forms retain their explicit
 Confirm Schedule / Save Changes action. Settings affect subsequent work; model

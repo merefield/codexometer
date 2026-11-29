@@ -55,15 +55,11 @@ func (q *Queue) PendingGoalResumeID(session string) string {
 
 // DisarmGoalResume cancels only the still-pending job seen before a manual
 // mutation. It cannot recall an in-flight write or erase its uncertain result.
-func (q *Queue) DisarmGoalResume(id string) {
-	if id != "" {
-		q.disarmGoal(id)
-	}
-}
+func (q *Queue) DisarmGoalResume(id string) bool { return id != "" && q.updateGoal(id, time.Time{}) }
 
 func (q *Queue) disarmGoal(id string) { q.updateGoal(id, time.Time{}) }
 
-func (q *Queue) updateGoal(id string, stopped time.Time) {
+func (q *Queue) updateGoal(id string, stopped time.Time) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for i, j := range q.jobs {
@@ -72,12 +68,14 @@ func (q *Queue) updateGoal(id string, stopped time.Time) {
 		}
 		if stopped.IsZero() {
 			q.jobs = append(q.jobs[:i], q.jobs[i+1:]...)
+			return true
 		} else if j.WaitingForGoalStop {
 			q.jobs[i].WaitingForGoalStop = false
 			q.jobs[i].stopObserved = stopped
 		}
 		break
 	}
+	return false
 }
 
 func (q *Queue) claimGoalRead(id string, now time.Time) bool {

@@ -239,10 +239,17 @@ func normalizeCommandMenu(menu SessionCommandMenu) SessionCommandMenu {
 		}
 		o.Label, o.Help = commandLabel(o.Label), helpText(o.Help)
 		o.Unavailable = commandText(o.Unavailable)
-		o.ID = commandDigest([]any{o.Label, o.Help, o.Next, o.Unavailable, o.method, o.params})
+		o.NoOp = menu.Path == "permissions" && o.Selected && o.method != ""
+		if o.NoOp {
+			o.method, o.params = "", nil
+		}
+		o.ID = commandDigest([]any{o.Label, o.Help, o.Next, o.Unavailable, o.method, o.params, o.NoOp})
 		o.Action = o.method != ""
 		o.Reversible = reversibleSessionCommand(*o)
 		o.AlwaysConfirm = o.Action && o.params["permissions"] == ":danger-full-access"
+		o.DirectInBalanced = o.Action && (o.method == "turn/start" && strings.HasPrefix(menu.Path, "plan/send/") ||
+			o.method == "thread/goal/set" && isGoalPause(menu.Path) && o.params["status"] == "paused" ||
+			o.method == "thread/settings/update" && permissionChangeNarrows(menu.permissions, o.params))
 		if !seen[o.ID] {
 			unique = append(unique, *o)
 			seen[o.ID] = true

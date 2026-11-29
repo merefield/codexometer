@@ -43,12 +43,13 @@ type monitorCommandsState struct {
 	escapeUntil             time.Time
 }
 type monitorCommandsResult struct {
-	session string
-	path    string
-	request uint64
-	menu    codex.SessionCommandMenu
-	applied bool
-	err     error
+	session  string
+	path     string
+	request  uint64
+	menu     codex.SessionCommandMenu
+	applied  bool
+	disarmed bool
+	err      error
 }
 
 func (m *Model) loadMonitorCommands(path string, fresh ...bool) tea.Cmd {
@@ -209,6 +210,9 @@ func (m Model) openMonitorCommands(path string, draft ...string) (Model, tea.Cmd
 	if path == "plan" && len(draft) == 0 {
 		path = "plan/activate"
 	}
+	if strings.EqualFold(path, "goal pause") && len(draft) == 0 {
+		path = codex.GoalPauseActivationPath
+	}
 	if updated, cmd, local := m.runLocalMonitorCommand(path); local {
 		return updated, cmd, true
 	}
@@ -269,13 +273,18 @@ func (m Model) commandChoice() (codex.SessionCommandChoice, bool) {
 }
 
 func (m Model) commandNeedsConfirmation(o codex.SessionCommandChoice) bool {
-	return o.AlwaysConfirm || m.confirmations.Required(confirmation.Command(o.Reversible))
+	return o.AlwaysConfirm || m.confirmations.Required(confirmation.Command(o.Reversible || o.DirectInBalanced))
 }
 
 func (m Model) chooseMonitorCommand() (Model, tea.Cmd, bool) {
 	o, ok := m.commandChoice()
 	if !ok || m.monitorCommands.busy || o.Unavailable != "" || m.monitorCommands.notice != "" {
 		return m, nil, true
+	}
+	if o.NoOp {
+		cmd := m.finishLocalMonitorCommand()
+		m.monitorPrompt.notice = "Permission preset already active."
+		return m, cmd, true
 	}
 	if o.Next != "" {
 		if updated, cmd, local := m.runLocalMonitorCommand(o.Next); local {
@@ -284,6 +293,8 @@ func (m Model) chooseMonitorCommand() (Model, tea.Cmd, bool) {
 		path := o.Next
 		if path == "plan" {
 			path = "plan/activate"
+		} else if path == "goal/pause" {
+			path = codex.GoalPauseActivationPath
 		}
 		cmd := m.navigateMonitorCommands(path)
 		return m, cmd, true
@@ -380,6 +391,7 @@ func (m Model) executeMonitorCommand(o codex.SessionCommandChoice) (Model, tea.C
 		ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 		defer cancel()
 		var err error
+		disarmed := false
 		if path == codex.ScheduleGoalResumePath {
 			err = codex.ErrSessionCommand
 			if goals != nil && m.err == nil {
@@ -392,10 +404,10 @@ func (m Model) executeMonitorCommand(o codex.SessionCommandChoice) (Model, tea.C
 			}
 			err = c.ExecuteSessionCommand(ctx, id, path, rev, o.ID)
 			if err == nil && disarm != "" {
-				q.DisarmGoalResume(disarm)
+				disarmed = q.DisarmGoalResume(disarm)
 			}
 		}
-		return monitorCommandsResult{session: id, path: path, request: seq, applied: true, err: err}
+		return monitorCommandsResult{session: id, path: path, request: seq, applied: true, disarmed: disarmed, err: err}
 	}, true
 }
 
@@ -542,7 +554,7 @@ func (m Model) monitorCommandRows(width, height int) []commandDisplayRow {
 			} else {
 				label += " // " + i18n.Text("UNAVAILABLE")
 			}
-		} else if !o.Action && o.Next == "" {
+		} else if !o.Action && o.Next == "" && !o.NoOp {
 			label += " // HELP"
 		}
 		rows = append(rows, commandDisplayRow{text: ansi.Truncate(label, w, "…"), help: o.Help, choice: i, action: "choose"})
@@ -621,7 +633,7 @@ func (m Model) commandFooter(width int) []commandDisplayRow {
 				label = i18n.Text("[ ENTER APPLY ]")
 			}
 			buttons = append(buttons, commandDisplayRow{text: label, action: "stage"})
-		} else {
+		} else if !o.NoOp {
 			buttons = append(buttons, commandDisplayRow{text: i18n.Text("[ ENTER HELP ]"), action: "stage"})
 		}
 	}
@@ -766,7 +778,7 @@ func (m Model) updateMonitorCommands(msg tea.Msg) (Model, tea.Cmd, bool) {
 				}
 				cmd := m.focusMonitorPrompt()
 				m.monitorPrompt.session = r.session
-				m.monitorPrompt.notice = codex.SessionCommandSuccess(r.path, speed)
+				m.monitorPrompt.notice = codex.SessionCommandSuccess(r.path, speed, r.disarmed)
 				return m, cmd, true
 			} else {
 				if p.inline && r.menu.Picker {

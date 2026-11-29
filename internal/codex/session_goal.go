@@ -77,9 +77,16 @@ func knownGoalStatus(status string) bool {
 	return false
 }
 
+const GoalPauseActivationPath = "goal/pause/apply"
+
+func isGoalPause(path string) bool { return path == "goal/pause" || path == GoalPauseActivationPath }
+
 // Input command paths have an explicit allowlist shared by adapters and views.
 // The value is URL-encoded as a single segment, including any literal slashes.
 func SessionCommandInputValue(path string) (parent, value string, ok bool) {
+	if path == GoalPauseActivationPath {
+		return "goal", "pause", true
+	}
 	for _, family := range []string{"plan", "model", "permissions"} {
 		if value, found := strings.CutPrefix(path, family+" "); found {
 			return family, value, true

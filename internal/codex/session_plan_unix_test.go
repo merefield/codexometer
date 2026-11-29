@@ -23,7 +23,7 @@ func TestPlanCommandUsesOnlyNativePlanAndSendsAtomically(t *testing.T) {
 	}
 	const prompt = "Plan a change in /tmp\n\tKeep the test coverage."
 	menu, err = p.SessionCommands(ctx, "one", "plan "+prompt)
-	if err != nil || len(menu.Choices) != 1 || !menu.Choices[0].Action || menu.Choices[0].Reversible {
+	if err != nil || len(menu.Choices) != 1 || !menu.Choices[0].Action || menu.Choices[0].Reversible || !menu.Choices[0].DirectInBalanced {
 		t.Fatal(menu, err)
 	}
 	if err = p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[0].ID); err != nil {

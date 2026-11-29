@@ -19,6 +19,7 @@ import (
 	"github.com/merefield/codexometer/internal/codex"
 	"github.com/merefield/codexometer/internal/confirmation"
 	"github.com/merefield/codexometer/internal/i18n"
+	"github.com/merefield/codexometer/internal/schedule"
 )
 
 type commandTestClient struct {
@@ -70,6 +71,41 @@ func TestMonitorCommandsApplyReversibleChoicesWithoutExtraConfirmation(t *testin
 				}
 			}
 		}
+	}
+}
+
+func TestGoalPauseCancelsPendingResumeAndReportsIt(t *testing.T) {
+	m, f := commandTestModel(t)
+	m.SetConfirmationMode(confirmation.Balanced)
+	m.monitorCommands.menu.Path = codex.GoalPauseActivationPath
+	m.monitorCommands.menu.Choices[0].DirectInBalanced = true
+	m.monitorPrompt.input.SetValue("/goal pause")
+	now := time.Now()
+	duration := int64(60)
+	m.snapshot = codex.Snapshot{AccountFingerprint: "account", FetchedAt: now, RateLimits: codex.RateLimitSnapshot{Primary: &codex.Window{UsedPercent: 10, WindowDurationMins: &duration}}}
+	m.scheduleUI.queue = schedule.New()
+	if err := m.scheduleUI.queue.ArmGoalResume(t.Context(), compactGoalFixture{}, m.snapshot, now, "root-one", "revision", "choice"); err != nil {
+		t.Fatal(err)
+	}
+	m, cmd, _ := m.chooseMonitorCommand()
+	if cmd == nil {
+		t.Fatal("Balanced mode must submit pause immediately")
+	}
+	m, _, _ = m.updateMonitorCommands(cmd())
+	if f.calls != 1 || m.scheduleUI.queue.HasPendingGoalResume() || m.monitorPrompt.notice != "Goal paused. Scheduled resume cancelled." {
+		t.Fatal("pause did not report a real cancellation", m.monitorPrompt.notice, f.calls)
+	}
+}
+
+func TestActivePermissionPresetClosesWithoutConfirmingOrWriting(t *testing.T) {
+	m, f := commandTestModel(t)
+	m.SetConfirmationMode(confirmation.Require)
+	m.monitorCommands.menu.Path = "permissions"
+	m.monitorCommands.menu.Choices[0] = codex.SessionCommandChoice{Label: "Ask for approval", NoOp: true, Selected: true}
+	m.monitorPrompt.input.SetValue("/permissions")
+	m, _, _ = m.chooseMonitorCommand()
+	if m.monitorCommands.open || f.calls != 0 || m.monitorPrompt.notice != "Permission preset already active." {
+		t.Fatal("selecting the active preset was not a no-op")
 	}
 }
 

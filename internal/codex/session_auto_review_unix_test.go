@@ -329,12 +329,16 @@ func TestNativePermissionPickerUsesCLIOrderAndUpdatesCompletePreset(t *testing.T
 			t.Fatalf("expected four native options: %+v %v", menu.Choices, err)
 		}
 		for i, choice := range menu.Choices {
-			if choice.Label != want[i].label || choice.Selected != (i == selected) || !choice.Action || choice.Reversible || choice.Next != "" {
+			active := i == selected
+			if choice.Label != want[i].label || choice.Selected != active || choice.NoOp != active || choice.Action == active || choice.Reversible || choice.Next != "" {
 				t.Fatalf("unexpected preset at %d: %+v", i, choice)
 			}
-			if choice.AlwaysConfirm != (choice.Label == "Full Access") {
+			if choice.AlwaysConfirm != (!active && choice.Label == "Full Access") {
 				t.Fatalf("unexpected mandatory confirmation: %+v", choice)
 			}
+		}
+		if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[selected].ID); err == nil {
+			t.Fatal("selecting the current preset must not issue a write")
 		}
 		if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[apply].ID); err != nil {
 			t.Fatal(err)
@@ -350,6 +354,32 @@ func TestNativePermissionPickerUsesCLIOrderAndUpdatesCompletePreset(t *testing.T
 	inline, err := p.SessionCommands(ctx, "one", "permissions :danger-full-access")
 	if err != nil || len(inline.Choices) != 1 || !inline.Choices[0].AlwaysConfirm {
 		t.Fatal("inline Full Access must also require confirmation", inline, err)
+	}
+}
+
+func TestPermissionChangesSkipReviewOnlyForKnownNarrowing(t *testing.T) {
+	for _, tc := range []struct {
+		name, from, to, policy, newPolicy, reviewer, newReviewer string
+		want                                                     bool
+	}{
+		{"workspace to read-only", ":workspace", ":read-only", `"on-request"`, `"on-request"`, "user", "user", true},
+		{"leave full access", ":danger-full-access", ":workspace", `"never"`, `"on-request"`, "user", "user", true},
+		{"reviewer also narrowed", ":workspace", ":read-only", `"on-request"`, `"on-request"`, "auto_review", "user", true},
+		{"reviewer weakened", ":workspace", ":read-only", `"on-request"`, `"on-request"`, "user", "auto_review", false},
+		{"sandbox expanded", ":read-only", ":workspace", `"on-request"`, `"on-request"`, "user", "user", false},
+		{"reviewer-only edit", ":workspace", ":workspace", `"on-request"`, `"on-request"`, "auto_review", "user", false},
+		{"new escalation path", ":workspace", ":read-only", `"never"`, `"on-request"`, "user", "user", false},
+		{"sandbox permissions unknown", "managed", ":read-only", `"on-request"`, `"on-request"`, "user", "user", false},
+		{"approval policies incomparable", ":workspace", ":read-only", `{"granular":{}}`, `"on-request"`, "user", "user", false},
+		{"reviewer unknown", ":workspace", ":read-only", `"on-request"`, `"on-request"`, "", "user", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			current := &sessionPermissions{Profile: &struct{ ID string }{tc.from}, Policy: json.RawMessage(tc.policy), Reviewer: tc.reviewer}
+			params := map[string]any{"permissions": tc.to, "approvalPolicy": json.RawMessage(tc.newPolicy), "approvalsReviewer": tc.newReviewer}
+			if got := permissionChangeNarrows(current, params); got != tc.want {
+				t.Fatalf("direct = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

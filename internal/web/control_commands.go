@@ -54,6 +54,7 @@ func (c *control) handleCommands(w http.ResponseWriter, r *http.Request, body ac
 		c.mu.Unlock()
 		q = p.request.Command
 		var err error
+		disarmed := false
 		if q.Path == codex.ScheduleGoalResumePath {
 			err = codex.ErrSessionCommand
 			if goals, ok := c.commands.(codex.ScheduledGoalClient); ok {
@@ -71,15 +72,17 @@ func (c *control) handleCommands(w http.ResponseWriter, r *http.Request, body ac
 			}
 			err = c.commands.ExecuteSessionCommand(ctx, body.Session, q.Path, q.Revision, q.Choice)
 			if err == nil && disarm != "" {
-				c.schedules.DisarmGoalResume(disarm)
-				c.publishSchedules()
+				disarmed = c.schedules.DisarmGoalResume(disarm)
+				if disarmed {
+					c.publishSchedules()
+				}
 			}
 		}
 		if err != nil {
 			http.Error(w, "Command unconfirmed; check Codex before retrying", 409)
 			return
 		}
-		message := codex.SessionCommandSuccess(q.Path, p.speed)
+		message := codex.SessionCommandSuccess(q.Path, p.speed, disarmed)
 		_ = json.NewEncoder(w).Encode(map[string]string{"message": message})
 		return
 	}

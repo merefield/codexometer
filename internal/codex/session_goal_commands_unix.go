@@ -140,7 +140,7 @@ func (p *daemonStatusProvider) commandGoalMenu(ctx context.Context, thread comma
 		// The local adapters intercept this reviewed action. It is never an RPC.
 		method, label = "local/goal/resume-after-quota", "Schedule resume"
 		detail = "Wait until this goal stops for quota (if still active), quota is available, and the session is idle. Keep Codexometer open; resuming uses quota."
-	case "goal/pause":
+	case "goal/pause", GoalPauseActivationPath:
 		label, params["status"] = "Pause goal", "paused"
 		detail = "Pause pursuit. The current turn continues."
 	case "goal/resume":

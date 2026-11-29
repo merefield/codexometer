@@ -58,11 +58,13 @@ export interface CommandChoice {
   label: string;
   help: string;
   next?: string;
+  unavailable?: string;
   action?: boolean;
   selected?: boolean;
   reversible?: boolean;
+  directInBalanced?: boolean;
   alwaysConfirm?: boolean;
-  unavailable?: string;
+  noOp?: boolean;
 }
 
 export interface CommandMenu {
