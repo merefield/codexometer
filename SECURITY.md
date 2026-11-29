@@ -59,8 +59,11 @@ escaping. Prompt sending/approvals are the only web mutations; benchmarks and
 reset redemption still have no routes.
 
 Reversible session-local slash changes (name, model/reasoning, advertised speed,
-and collaboration mode) apply on explicit selection without a second UI click.
-Permissions, directories and unknown actions remain guarded by default.
+and collaboration mode) and explicitly allowed low-impact actions such as goal
+pause apply without a second UI click in Balanced mode. A verified change to a
+narrower built-in permission profile can also apply directly when the approval
+policy and reviewer do not make it easier to gain additional access. Broader or
+uncertain permission changes, directory changes and unknown actions remain guarded.
 `--confirmation none` is a launch-only opt-out from other Codexometer confirmation clicks;
 quota-reset redemption, terminal folder trust and Full Access remain guarded. It does not select
 approvals automatically, change Codex sandbox policies, enable read-only web
@@ -68,7 +71,7 @@ control routes or bypass server-side preparation/commit, source freshness,
 revision, one-use capability or replay validation. Browser preparation and commit
 remain distinct protected requests even when one user action runs both phases.
 Never infer an action's risk from its display label: the shared adapter marks
-only an explicit allowlist of reversible RPC methods/fields. Unknown metadata
+explicitly allowed operations and verifies permission transitions. Unknown metadata
 requires confirmation by default. Test both policies, including unavailable
 actions, failed preparation, stale/replaced requests and the mandatory confirmations.
 

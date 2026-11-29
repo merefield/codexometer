@@ -2001,10 +2001,12 @@ read-only browser mode, except for the terminal-only `/commands` shortcut.
 **Connected-session commands — shared app-server required.** Availability depends
 on the installed server and session state; unsupported or empty catalogues are
 omitted. Changes require explicit selection and, in the browser, opt-in writable
-mode. By default, reversible session-local changes do not need a second
-confirmation; permission/directory changes and unknown actions remain guarded.
+mode. By default, reversible session-local changes, pausing a goal and verified
+permission narrowing do not need a second confirmation. Broader or uncertain
+permission changes, directory changes and unknown actions remain guarded.
 The [confirmation policy](#confirmation-policy) can require review for every
-substantive change or skip extra review except quota-reset redemption. Native
+substantive change or skip extra review except quota-reset redemption, granting
+folder trust and granting Full Access. Native
 denial retries still open their full inspection view before an explicit Apply
 action, including with `--confirmation none`.
 Browse-only entries do not execute tools or change configuration.
@@ -2041,8 +2043,8 @@ usage and does not change token totals, quota learning or API-EQ calculations.
 | `/subagents` | Inspect linked agents and their attributable completed turns without changing the parent composer or approval target. |
 | `/ps` | Show and refresh the connected session’s background terminals. This is read-only and does not stop processes. |
 | `/rename` | Edit the selected session’s saved name and apply it without a second confirmation by default. Uses Codex’s name API; works during an active turn and does not send a prompt or change model settings. |
-| `/goal` | Inspect this session’s objective, official goal state and token budget/usage. Set an objective, edit it, pause, resume or clear it. Native forms `/goal <objective>`, `/goal edit`, `/goal pause`, `/goal resume` and `/goal clear` are supported. The Budget option (also `/goal budget <positive integer\|unlimited>`) changes the total goal-token budget. **Resume after quota recovery** arms a one-shot trigger for that goal. Mutations require confirmation by default. |
-| `/model` | Advertised models, their descriptions and supported reasoning levels. Also accepts `/model [model-id] [--reasoning=<level>] [--speed=<tier>]`. Apply settings for subsequent turns, even during an active turn. Switching models without an explicit speed clears the previous model's speed override. |
+| `/goal` | Inspect this session’s objective, official goal state and token budget/usage. Set an objective, edit it, pause, resume or clear it. Native forms `/goal <objective>`, `/goal edit`, `/goal pause`, `/goal resume` and `/goal clear` are supported. The Budget option (also `/goal budget <positive integer\|unlimited>`) changes the total goal-token budget. **Resume after quota recovery** arms a one-shot trigger for that goal. Pausing applies immediately in Balanced mode; other mutations require confirmation by default. |
+| `/model` | Advertised models, their descriptions and supported reasoning levels. Also accepts `/model [model-id] [--reasoning=<level>] [--speed=<tier>]`. `standard` is always accepted; other tiers, including `flex`, must be advertised for the target model. Apply settings for subsequent turns, even during an active turn. Switching models without an explicit speed clears the previous model's speed override. |
 | Advertised speed commands, such as `/fast` | Show the default speed and every advertised tier in one list, initially highlighting the current speed. Up/Down highlights; **Enter APPLY** or clicking a choice applies it without a second confirmation by default. IDs and descriptions come from the current model's catalogue; no tier IDs are guessed. The changed speed is verified before success is reported. |
 | `/plan` | Switch an idle session directly into native Plan mode. Use `/plan <prompt>` to send a prompt in Plan mode in one request. Requires the shared server to advertise Plan mode. |
 | `/permissions` | The same starter choices as Codex CLI: **Ask for approval**, **Approve for me**, **Full Access**, **Read Only**, then any custom profiles. Availability follows Codex's requirements. Also accepts `/permissions <profile-id> [--approval-policy=<policy>] [--reviewer=user\|auto_review]`. Changes are verified against the running session. |
@@ -2141,8 +2143,10 @@ goal-token budget**, not an account spending limit; omitted budgets are retained
 and `unlimited` explicitly removes the goal budget. Codexometer accepts objectives
 up to 4,096 characters and positive budgets up to 9,007,199,254,740,991; Codex can
 impose further limits. Every mutation is session-scoped, freshly revalidated and
-verified after acknowledgment, with no automatic retry. `--confirmation none` also opts
-out of goal confirmations; read-only web mode never enables goal writes.
+verified after acknowledgment, with no automatic retry. Pausing needs no extra
+confirmation in Balanced mode and reports if it cancels a pending scheduled
+resume. `--confirmation none` skips extra goal confirmations; read-only web mode
+never enables goal writes.
 Older/unsupported servers omit the live `/goal` family rather than simulating it.
 
 <a id="resume-goal-after-quota"></a>
@@ -2215,7 +2219,8 @@ unapplied changes. Other menu levels keep help subdued on one line, shortened
 with an ellipsis when needed. By default, reversible settings use **Enter APPLY**,
 while guarded changes use separate review and **C CONFIRM**. With
 `--confirmation require`, reversible settings also use **Enter REVIEW**, then
-**C CONFIRM**; `--confirmation none` applies either kind on explicit selection. Shrinking the terminal
+**C CONFIRM**; `--confirmation none` skips extra review except where confirmation
+is mandatory, such as granting Full Access. Shrinking the terminal
 cannot activate a hidden control. The composer and conversation remain in place through
 all levels, including in a wide session row. `/commands` also opens the root
 list, including local commands without a shared daemon.
@@ -3217,7 +3222,7 @@ open directly.
 --check-auth       verify the current Codex login and exit
 --error-log PATH   opt into bounded JSON operational diagnostics (off by default)
 --verbose          add diagnostic context to --error-log; never raw payloads
---confirmation MODE  balanced (default), none, or require; quota resets always confirmed
+--confirmation MODE  balanced (default), none, or require; see Confirmation policy
 --demo             preview simulated quota, Sessions, Usage, and benchmark data
 --inline           render inline instead of using the alternate screen
 --web              experimental read-only browser interface (loopback only)
