@@ -200,6 +200,66 @@ func reviewerName(reviewer string) string {
 	return reviewer
 }
 
+type permissionProfileOption struct {
+	ID, Description string
+	Allowed         bool
+}
+
+func (v permissionProfileOption) help() string {
+	if strings.TrimSpace(v.Description) == "" {
+		return "Configured permission profile."
+	}
+	return v.Description
+}
+
+func (v permissionProfileOption) choice(thread string, active *sessionPermissions) SessionCommandChoice {
+	choice := SessionCommandChoice{Label: v.ID, Help: v.help(), Selected: active.Profile != nil && active.Profile.ID == v.ID}
+	if v.Allowed {
+		choice.method = "thread/settings/update"
+		choice.params = map[string]any{"threadId": thread, "permissions": v.ID}
+	} else {
+		choice.Unavailable = "Disabled by Codex requirements."
+	}
+	return choice
+}
+
+// Codex CLI builds these presets from the server's profile catalogue. Each
+// selectable preset applies all three settings together, not just the profile.
+var nativePermissionPresets = [...]struct {
+	label, help, profile, policy, reviewer string
+}{
+	{"Ask for approval", "Read and edit workspace files and run commands. Codex asks before accessing the internet or editing files outside the workspace.", ":workspace", "on-request", "user"},
+	{"Approve for me", "Use the same workspace access with Codex's native reviewer. Mandatory human checkpoints still go to you.", ":workspace", "on-request", "auto_review"},
+	{"Full Access", "Use with caution: Codex can edit files outside this workspace and access the internet without asking for approval.", ":danger-full-access", "never", "user"},
+	{"Read Only", "Read workspace files. Codex asks you before allowing edits or internet access.", ":read-only", "on-request", "user"},
+}
+
+func nativePermissionChoices(threadID string, active *sessionPermissions, profiles map[string]permissionProfileOption, auto bool, allowed func(map[string]any) bool) []SessionCommandChoice {
+	choices := make([]SessionCommandChoice, 0, len(nativePermissionPresets))
+	if len(profiles) == 0 {
+		return choices
+	}
+	for _, preset := range nativePermissionPresets {
+		if preset.reviewer == "auto_review" && !auto {
+			continue // The native CLI hides this preset when Guardian is off.
+		}
+		policy, _ := permissionPolicy(preset.policy)
+		params := map[string]any{"threadId": threadID, "permissions": preset.profile, "approvalPolicy": policy, "approvalsReviewer": preset.reviewer}
+		choice := SessionCommandChoice{Label: preset.label, Help: preset.help,
+			Selected: active.Profile != nil && active.Profile.ID == preset.profile && equalPermissionPolicy(policy, active.Policy) && active.Reviewer == preset.reviewer}
+		switch {
+		case profiles[preset.profile].ID == "":
+			choice.Unavailable = "Not available on this Codex server."
+		case !allowed(params):
+			choice.Unavailable = "Disabled by Codex requirements."
+		default:
+			choice.method, choice.params = "thread/settings/update", params
+		}
+		choices = append(choices, choice)
+	}
+	return choices
+}
+
 func (p *daemonStatusProvider) permissionMenu(ctx context.Context, t commandThread, path string) (SessionCommandMenu, error) {
 	p.mu.Lock()
 	conn := p.connection
@@ -224,22 +284,27 @@ func (p *daemonStatusProvider) permissionMenu(ctx context.Context, t commandThre
 	if err != nil {
 		return m, err
 	}
-	profiles := map[string]string{}
+	profiles := make(map[string]permissionProfileOption, len(rows))
+	ordered := make([]permissionProfileOption, 0, len(rows))
 	for _, raw := range rows {
-		var v struct {
-			ID, Description string
-			Allowed         bool
+		var v permissionProfileOption
+		if json.Unmarshal(raw, &v) != nil || !commandSafe(v.ID) {
+			continue
 		}
-		if json.Unmarshal(raw, &v) == nil && v.Allowed && commandSafe(v.ID) && strings.TrimSpace(v.Description) != "" {
-			profiles[v.ID] = v.Description
-			if path == "permissions" {
-				m.Choices = append(m.Choices, SessionCommandChoice{Label: v.ID, Help: v.Description, method: "thread/settings/update", params: map[string]any{"threadId": t.ID, "permissions": v.ID}, Selected: s.Profile != nil && s.Profile.ID == v.ID})
-			}
+		if _, duplicate := profiles[v.ID]; duplicate {
+			return m, ErrSessionCommand
 		}
+		profiles[v.ID] = v
+		ordered = append(ordered, v)
 	}
 	if s.Reviewer == "" || len(s.Policy) == 0 {
 		if path != "permissions" {
 			return m, fmt.Errorf("native reviewer settings unavailable; update the shared Codex app-server")
+		}
+		for _, v := range ordered {
+			if v.Allowed {
+				m.Choices = append(m.Choices, v.choice(t.ID, &s))
+			}
 		}
 		return m, nil
 	}
@@ -253,6 +318,7 @@ func (p *daemonStatusProvider) permissionMenu(ctx context.Context, t commandThre
 	var requirements struct {
 		Policies  *[]json.RawMessage `json:"allowedApprovalPolicies"`
 		Reviewers *[]string          `json:"allowedApprovalsReviewers"`
+		Profiles  *map[string]bool   `json:"allowedPermissionProfiles"`
 	}
 	if string(response.Requirements) != "null" {
 		if err := json.Unmarshal(response.Requirements, &requirements); err != nil {
@@ -274,6 +340,9 @@ func (p *daemonStatusProvider) permissionMenu(ctx context.Context, t commandThre
 		}
 	}
 	allowed := func(params map[string]any) bool {
+		if id, ok := params["permissions"].(string); ok && (!profiles[id].Allowed || requirements.Profiles != nil && !(*requirements.Profiles)[id]) {
+			return false
+		}
 		if r, ok := params["approvalsReviewer"].(string); ok {
 			if r != "user" && r != "auto_review" || r == "auto_review" && !auto {
 				return false
@@ -307,7 +376,13 @@ func (p *daemonStatusProvider) permissionMenu(ctx context.Context, t commandThre
 	}
 	switch path {
 	case "permissions":
-		m.Choices = append(m.Choices, SessionCommandChoice{Label: "Approval policy", Help: "When native Codex asks for approval.", Next: "permissions/policy"}, SessionCommandChoice{Label: "Reviewer", Help: "Who reviews eligible escalations. Does not change the sandbox.", Next: "permissions/reviewer"})
+		m.Choices = nativePermissionChoices(t.ID, &s, profiles, auto, allowed)
+		for _, v := range ordered {
+			if !strings.HasPrefix(v.ID, ":") {
+				v.Allowed = allowed(map[string]any{"permissions": v.ID})
+				m.Choices = append(m.Choices, v.choice(t.ID, &s))
+			}
+		}
 	case "permissions/policy":
 		for _, v := range []string{"untrusted", "on-request", "never"} {
 			policy, _ := permissionPolicy(v)
@@ -343,14 +418,11 @@ func (p *daemonStatusProvider) permissionMenu(ctx context.Context, t commandThre
 		if err != nil {
 			return m, err
 		}
-		profile, ok := params["permissions"].(string)
-		if !ok || profiles[profile] == "" {
-			return m, ErrSessionCommand
-		}
 		if !allowed(params) {
 			return m, ErrSessionCommand
 		}
-		detail := "Profile: " + profile + "\n" + profiles[profile]
+		profile := profiles[params["permissions"].(string)] // parsePermissionArgs requires this field.
+		detail := "Profile: " + profile.ID + "\n" + profile.help()
 		if policy, ok := params["approvalPolicy"].(json.RawMessage); ok {
 			detail += "\nApproval policy: " + policySummary(policy)
 		}

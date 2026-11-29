@@ -167,13 +167,13 @@ func TestNativeDenialNoConfirmStillRequiresInspectThenApply(t *testing.T) {
 }
 
 func TestInlinePermissionsQuotedProfileUsesNativeParser(t *testing.T) {
-	for _, query := range []string{"':workspace'", ":workspace", "Reviewer"} {
+	for _, query := range []string{"':workspace'", ":workspace", "Approve for me"} {
 		m, _ := commandTestModel(t)
 		p := &m.monitorCommands
 		p.inline = true
 		p.prefix = "/permissions "
 		p.menu.Path = "permissions"
-		p.menu.Choices = []codex.SessionCommandChoice{{Label: ":workspace", Action: true}, {Label: "Reviewer", Next: "permissions/reviewer"}}
+		p.menu.Choices = []codex.SessionCommandChoice{{Label: "Ask for approval", Action: true}, {Label: "Approve for me", Action: true}}
 		m.monitorPrompt.input.SetValue(p.prefix + query)
 		m.monitorPrompt.input.Focus()
 		indices := m.commandChoiceIndices()
@@ -182,16 +182,12 @@ func TestInlinePermissionsQuotedProfileUsesNativeParser(t *testing.T) {
 			p.selected = indices[0]
 		}
 		next, cmd, _ := m.updateMonitorCommands(tea.KeyPressMsg{Code: tea.KeyEnter})
-		if query == "':workspace'" {
+		if query != "Approve for me" {
 			if cmd == nil || next.monitorCommands.menu.Path != "permissions "+query {
 				t.Fatal("quoted profile did not reach native parser")
 			}
-		} else if query == ":workspace" {
-			if cmd != nil || !next.monitorCommands.detail {
-				t.Fatal("matching profile selection changed")
-			}
-		} else if cmd == nil || next.monitorCommands.menu.Path != "permissions/reviewer" {
-			t.Fatal("matching submenu selection changed")
+		} else if cmd != nil || !next.monitorCommands.detail || next.monitorCommands.selected != 1 {
+			t.Fatal("matching native preset should open its review")
 		}
 	}
 }
