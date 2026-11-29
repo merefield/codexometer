@@ -186,6 +186,9 @@ func (m Model) updateMonitorSuggestions(msg tea.Msg) (Model, tea.Cmd, bool) {
 				s.selected = 0
 				return m, nil, true
 			}
+			if name, argument, _ := codex.SplitSessionCommand(m.monitorPrompt.input.Value()); name == "plan" && strings.TrimSpace(argument) != "" {
+				return m.openMonitorCommands("plan " + argument)
+			}
 			return m.openMonitorCommands(o.Next)
 		}
 	}

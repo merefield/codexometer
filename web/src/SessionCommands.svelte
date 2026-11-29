@@ -459,6 +459,14 @@
     }
     if (
       event.key === 'Enter' &&
+      (menu?.path === '' || menu?.path === 'plan') &&
+      /^\/plan\s+\S/.test(query.trim())
+    ) {
+      void navigate(query.trim().slice(1));
+      return;
+    }
+    if (
+      event.key === 'Enter' &&
       (menu?.path === '' || menu?.path === 'goal') &&
       /^\/goal\s+\S/.test(query.trim())
     ) {
@@ -608,7 +616,7 @@
       return;
     }
     if (o.next) {
-      await navigate(o.next);
+      await navigate(o.next === 'plan' ? 'plan/activate' : o.next);
       return;
     }
     await reviewChoice(o);

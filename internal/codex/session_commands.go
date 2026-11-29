@@ -30,6 +30,9 @@ func ValidSessionCommandPath(path string) bool {
 	if objective, direct := strings.CutPrefix(command, "goal "); direct {
 		return utf8.RuneCountInString(objective) <= SessionGoalInputLimit
 	}
+	if prompt, direct := strings.CutPrefix(command, "plan "); direct {
+		return utf8.RuneCountInString(prompt) <= sessionContextLimit
+	}
 	for _, family := range []struct {
 		name  string
 		limit int
@@ -38,6 +41,7 @@ func ValidSessionCommandPath(path string) bool {
 		{"cd", SessionDirectoryInputLimit},
 		{"goal/set", SessionGoalInputLimit},
 		{"goal/edit", SessionGoalInputLimit},
+		{"plan/send", sessionContextLimit},
 		{"goal/budget", 32},
 	} {
 		value, encoded := strings.CutPrefix(command, family.name+"/")
@@ -201,6 +205,11 @@ func SessionCommandSuccess(path string, speed bool) string {
 		return "Goal updated."
 	case "approve":
 		return "Approval recorded for one retry. The retry still goes through Auto-review."
+	case "plan":
+		if strings.HasPrefix(path, "plan/send/") {
+			return "Plan-mode prompt sent."
+		}
+		return "Plan mode set for this session."
 	}
 	if speed {
 		return "Session speed changed. Applies to subsequent turns."

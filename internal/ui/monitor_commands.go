@@ -206,6 +206,9 @@ func (m Model) openMonitorCommands(path string, draft ...string) (Model, tea.Cmd
 	if path == "commands" {
 		path = ""
 	}
+	if path == "plan" && len(draft) == 0 {
+		path = "plan/activate"
+	}
 	if updated, cmd, local := m.runLocalMonitorCommand(path); local {
 		return updated, cmd, true
 	}
@@ -278,7 +281,11 @@ func (m Model) chooseMonitorCommand() (Model, tea.Cmd, bool) {
 		if updated, cmd, local := m.runLocalMonitorCommand(o.Next); local {
 			return updated, cmd, true
 		}
-		cmd := m.navigateMonitorCommands(o.Next)
+		path := o.Next
+		if path == "plan" {
+			path = "plan/activate"
+		}
+		cmd := m.navigateMonitorCommands(path)
 		return m, cmd, true
 	}
 	if o.Action && strings.HasPrefix(m.monitorCommands.menu.Path, "approve/") {

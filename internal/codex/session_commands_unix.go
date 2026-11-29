@@ -181,6 +181,9 @@ func (p *daemonStatusProvider) sessionCommands(ctx context.Context, id, path str
 	if directory, ok := strings.CutPrefix(path, "cd "); ok {
 		path = "cd/" + url.PathEscape(strings.TrimSpace(directory))
 	}
+	if prompt, ok := strings.CutPrefix(path, "plan "); ok {
+		path = "plan/send/" + url.PathEscape(prompt)
+	}
 	if !ValidSessionCommandPath(path) {
 		return SessionCommandMenu{}, ErrSessionCommand
 	}
@@ -337,6 +340,8 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 		return p.permissionMenu(ctx, t, path)
 	case "approve":
 		return p.autoReviewMenu(t, path)
+	case "plan":
+		return p.planCommandMenu(ctx, t, path)
 	}
 	if parts[0] == "rename" {
 		m.Title = "/rename"
@@ -362,7 +367,7 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 		})
 		return m, nil
 	}
-	if parts[0] == "model" || parts[0] == "tier" || parts[0] == "plan" {
+	if parts[0] == "model" || parts[0] == "tier" {
 		current, err := p.readQuotaSession(ctx, t.ID)
 		if err != nil {
 			return m, err
@@ -373,10 +378,6 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 			params["threadId"] = t.ID
 			if parts[0] == "model" && !threadAcceptsModelSettings(t.Status.Type) {
 				m.Choices = append(m.Choices, SessionCommandChoice{Label: label, Help: help, Unavailable: "Session state unavailable; refresh before changing model."})
-				return
-			}
-			if !threadAcceptsFollowup(t.Status.Type) && parts[0] == "plan" {
-				m.Choices = append(m.Choices, SessionCommandChoice{Label: label, Help: help, Unavailable: "Waiting for idle. Refresh options when this turn finishes."})
 				return
 			}
 			m.Choices = append(m.Choices, SessionCommandChoice{Label: label, Help: help, method: "thread/settings/update", params: params})
@@ -442,31 +443,6 @@ func (p *daemonStatusProvider) commandMenu(ctx context.Context, t commandThread,
 					return m, nil
 				}
 			}
-		case "plan":
-			m.Help = "Choose an advertised collaboration mode for subsequent turns. Uses Codex's built-in mode instructions, not a generated prompt."
-			rows, err := p.commandRows(ctx, "collaborationMode/list", map[string]any{})
-			if err != nil {
-				return m, err
-			}
-			for _, raw := range rows {
-				var v struct {
-					Name, Mode string
-					Model      *string
-					Effort     *string `json:"reasoning_effort"`
-				}
-				if json.Unmarshal(raw, &v) != nil || !commandSafe(v.Mode) {
-					continue
-				}
-				model, effort := current.Model, current.Effort
-				if v.Model != nil {
-					model = *v.Model
-				}
-				if v.Effort != nil {
-					effort = *v.Effort
-				}
-				setting(v.Name, v.Mode+" // "+model+" // "+effort, map[string]any{"collaborationMode": map[string]any{"mode": v.Mode, "settings": map[string]any{"model": model, "reasoning_effort": effort, "developer_instructions": nil}}})
-			}
-			return m, nil
 		}
 		return m, ErrSessionCommand
 	}
@@ -579,6 +555,9 @@ func (p *daemonStatusProvider) ExecuteSessionCommand(ctx context.Context, id, pa
 					permission = v
 				}
 				return p.writeVerifiedPermissions(ctx, conn, id, permission, o.params)
+			}
+			if strings.HasPrefix(m.Path, "plan") {
+				return p.applyPlanCommand(ctx, conn, id, o)
 			}
 			if m.Picker || changingModel {
 				if m.settings == nil {

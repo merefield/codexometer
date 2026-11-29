@@ -191,6 +191,9 @@ func (m Model) updateInlineCommands(msg tea.Msg) (Model, tea.Cmd, bool) {
 					return m.openMonitorCommands("permissions " + m.commandQuery())
 				}
 			}
+			if p.menu.Path == "plan" && !p.detail && m.commandQuery() != "" {
+				return m.openMonitorCommands("plan " + m.commandQuery())
+			}
 			if p.menu.Path == "goal" && !p.detail && m.commandQuery() != "" {
 				if choice, ok := m.commandChoice(); ok {
 					for _, name := range choice.ParameterNames() {
