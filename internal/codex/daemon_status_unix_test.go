@@ -168,6 +168,60 @@ func TestDaemonStatusCacheExpiresAndRejectsChangedThreadSets(t *testing.T) {
 	}
 }
 
+func TestDaemonStatusProviderHandlesApprovalReplayAfterResume(t *testing.T) {
+	p, f := newQuotaDaemonTransport(t, true)
+	f.mu.Lock()
+	f.commandStatus = "active"
+	f.commandFlags = []string{"waitingOnApproval"}
+	f.catalogues = map[string]map[string]any{"experimentalFeature/list": {"data": []any{}}}
+	f.mu.Unlock()
+	ctx := t.Context()
+	threads := []string{"one"}
+	snapshot, exact := p.Fetch(ctx, threads)
+	if _, subscribed := snapshot.SubscribedThreads["one"]; !exact || !subscribed || snapshot.Statuses["one"] != sessionRuntimeApproval {
+		t.Fatal("fixture did not resume the thread and observe its approval wait", snapshot)
+	}
+	if c := snapshot.Contexts["one"]; c.PendingApprovals != 0 || c.ApprovalToken != "" {
+		t.Fatalf("resume exposed an action before replay arrived: %+v", c)
+	}
+	// The reply is a wire-ordering barrier: the reader has handled every
+	// preceding event before this RPC returns, without a sleep or another resume.
+	observed := func(events ...json.RawMessage) SessionContext {
+		t.Helper()
+		f.mu.Lock()
+		f.beforeReadReply = events
+		f.mu.Unlock()
+		if err := p.request(ctx, "thread/read", map[string]any{"threadId": "one", "includeTurns": false}, nil); err != nil {
+			t.Fatal(err)
+		}
+		snapshot, exact := p.Fetch(ctx, threads)
+		if !exact || snapshot.Statuses["one"] != sessionRuntimeApproval {
+			t.Fatal("fixture lost its reported approval wait", snapshot)
+		}
+		return snapshot.Contexts["one"]
+	}
+	request := json.RawMessage(`{"id":17,"method":"item/commandExecution/requestApproval","params":{"threadId":"one","turnId":"turn","itemId":"cmd","kind":"command","command":"pwd","cwd":"/work","availableDecisions":["accept","decline"]}}`)
+	first := observed(request)
+	if first.PendingApprovals != 1 || first.RequestID != "17" || !p.SessionApprovalPending(first.ApprovalToken) {
+		t.Fatalf("late replay did not expose exactly one actionable approval: %+v", first)
+	}
+	replayed := observed(request)
+	if replayed.PendingApprovals != 1 || replayed.RequestID != first.RequestID || !replayed.At.Equal(first.At) ||
+		p.SessionApprovalPending(first.ApprovalToken) || !p.SessionApprovalPending(replayed.ApprovalToken) {
+		t.Fatalf("duplicate replay did not preserve age, deduplicate and replace the old capability: %+v", replayed)
+	}
+	resolved := observed(json.RawMessage(`{"method":"serverRequest/resolved","params":{"threadId":"one","requestId":17}}`))
+	if resolved.PendingApprovals != 0 || resolved.ApprovalToken != "" || p.SessionApprovalPending(replayed.ApprovalToken) {
+		t.Fatalf("resolved request remained actionable: %+v", resolved)
+	}
+	f.mu.Lock()
+	resumes := len(f.resumeReads)
+	f.mu.Unlock()
+	if resumes != 1 {
+		t.Fatalf("processing replay required extra resumes: %d", resumes)
+	}
+}
+
 func TestDaemonStatusProviderFallsBackWhenSocketIsMissing(t *testing.T) {
 	provider := &daemonStatusProvider{socketPath: filepath.Join(t.TempDir(), "missing.sock")}
 	snapshot, exact := provider.Fetch(context.Background(), []string{"thread"})

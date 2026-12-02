@@ -32,6 +32,7 @@ type quotaDaemonFixture struct {
 	ignorePermissions bool
 	denialWrites      []map[string]any
 	resumeReadHook    func()
+	beforeReadReply   []json.RawMessage // one-shot server events before the next thread/read response
 
 	readReceipts     map[string]map[string]any
 	readUpdates      []map[string]any
@@ -156,6 +157,7 @@ func newQuotaDaemonTransport(t *testing.T, compressed bool) (*daemonStatusProvid
 			delay := time.Duration(0)
 			var failureDetail map[string]any
 			var settingsNotification map[string]any
+			var events []json.RawMessage
 			id, _ := req.Params["threadId"].(string)
 			switch req.Method {
 			case "initialize":
@@ -219,6 +221,7 @@ func newQuotaDaemonTransport(t *testing.T, compressed bool) (*daemonStatusProvid
 				}
 			case "thread/read":
 				fixture.threadReads++
+				events, fixture.beforeReadReply = fixture.beforeReadReply, nil
 				result["readState"] = fixture.readReceipts[id]
 				status := fixture.commandStatus
 				if status == "" {
@@ -415,6 +418,11 @@ func newQuotaDaemonTransport(t *testing.T, compressed bool) (*daemonStatusProvid
 			}
 			if noReply {
 				continue // Keep serving other RPCs while this goal read stalls.
+			}
+			for _, event := range events {
+				if wire.writeJSON(event) != nil {
+					return
+				}
 			}
 			response := map[string]any{"id": *req.ID, "result": result}
 			if failure {
