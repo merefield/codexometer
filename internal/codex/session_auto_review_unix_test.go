@@ -5,6 +5,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -399,8 +400,10 @@ func TestNativePermissionPickerHonoursRestrictions(t *testing.T) {
 		"allowedApprovalsReviewers": []string{"user"},
 	}
 	f.mu.Unlock()
-	if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[2].ID); err == nil {
-		t.Fatal("stale Full Access selection ignored managed requirements")
+	for _, i := range []int{1, 2} {
+		if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, menu.Choices[i].ID); !errors.Is(err, ErrSessionCommand) {
+			t.Fatalf("stale %s selection should be rejected before writing: %v", menu.Choices[i].Label, err)
+		}
 	}
 	menu, err = p.SessionCommands(ctx, "one", "permissions")
 	if err != nil || len(menu.Choices) != 5 || menu.Choices[4].Label != "custom" || !menu.Choices[4].Action {
@@ -411,13 +414,23 @@ func TestNativePermissionPickerHonoursRestrictions(t *testing.T) {
 			t.Fatalf("blocked preset should be visible but not actionable: %+v", o)
 		}
 	}
+	readOnly := menu.Choices[3]
+	if readOnly.Label != "Read Only" || !readOnly.Action {
+		t.Fatal("refresh did not offer an allowed alternative", readOnly)
+	}
+	if err := p.ExecuteSessionCommand(ctx, "one", menu.Path, menu.Revision, readOnly.ID); err != nil {
+		t.Fatal("could not recover with a freshly reviewed preset", err)
+	}
 	f.mu.Lock()
 	f.catalogues["experimentalFeature/list"] = map[string]any{"data": []any{map[string]any{"name": "guardian_approval", "enabled": false}}}
-	writes := len(f.writes)
+	writes, profile, reviewer := len(f.writes), f.permissions["one"], f.reviewers["one"]
 	f.mu.Unlock()
+	if writes != 1 || profile != ":read-only" || reviewer != "user" {
+		t.Fatalf("only the refreshed Read Only change may apply: writes=%d profile=%s reviewer=%s", writes, profile, reviewer)
+	}
 	menu, err = p.SessionCommands(ctx, "one", "permissions")
-	if err != nil || len(menu.Choices) != 4 || menu.Choices[1].Label != "Full Access" || writes != 0 {
-		t.Fatal("Guardian disabled should hide Approve for me and no settings should be written", menu, err)
+	if err != nil || len(menu.Choices) != 4 || menu.Choices[1].Label != "Full Access" || !menu.Choices[2].Selected {
+		t.Fatal("Guardian disabled should hide Approve for me and keep Read Only selected", menu, err)
 	}
 }
 
