@@ -271,7 +271,7 @@ func findDigBenchCombination(models []benchmarkModel, modelID, effort string) (b
 			return combination, nil
 		}
 	}
-	return benchmarkCombination{}, fmt.Errorf("Codex model/effort combination %s/%s is unavailable", modelID, effort)
+	return benchmarkCombination{}, fmt.Errorf("Codex model/effort combination %s/%s is unavailable; choose a pair from DigBench Scope and pass --digbench-model and --digbench-effort", modelID, effort)
 }
 
 func (s *appServerSession) runDigBench(

@@ -401,7 +401,7 @@ func run(args []string, stdout, stderr io.Writer, deps dependencies) int {
 		resetWarningHours  = flags.Int("reset-warning-hours", 72, "warn this many hours before a reset credit expires (0 disables expiry warnings)")
 		checkAuth          = flags.Bool("check-auth", false, "verify access to the current Codex login and exit")
 		digBenchGame       = flags.String("digbench-game", "", "run one experimental DigBench game and exit")
-		digBenchModel      = flags.String("digbench-model", "gpt-5.6-sol", "Codex model for --digbench-game")
+		digBenchModel      = flags.String("digbench-model", "gpt-6.2-sol", "Codex model for --digbench-game")
 		digBenchEffort     = flags.String("digbench-effort", "high", "reasoning effort for --digbench-game")
 		digBenchTimeout    = flags.Duration("digbench-timeout", codex.DefaultDigBenchTimeout, "hard limit for --digbench-game")
 		printVersion       bool

@@ -371,7 +371,10 @@ func TestRunDigBenchPrefersDedicatedBenchmarkAPIKey(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "fallback-secret")
 	var stdout, stderr bytes.Buffer
 	deps := dependencies{
-		runDigBench: func(_ context.Context, _, _, apiKey string, _ codex.DigBenchOptions) (codex.DigBenchResult, error) {
+		runDigBench: func(_ context.Context, _, _, apiKey string, options codex.DigBenchOptions) (codex.DigBenchResult, error) {
+			if options.Model != "gpt-6.2-sol" || options.Effort != "high" {
+				t.Fatalf("unexpected default DigBench pair: %s/%s", options.Model, options.Effort)
+			}
 			if apiKey != "benchmark-secret" {
 				t.Fatalf("benchmark API key preference was not honored")
 			}
