@@ -2741,25 +2741,26 @@ export DIGBENCH_API_TOKEN="<token>"
 codexometer
 ```
 
-The existing headless form remains available for a named exploratory game:
+For a headless exploratory run, the default is `gpt-6.2-sol` with `high`
+reasoning effort:
 
 ```sh
 codexometer --digbench-game P-1
 ```
 
-The published Codex condition is the default: `gpt-5.6-sol` with `high`
-reasoning effort. DigBench Scope labels both sides of that exact pairing, while
-`xhigh` is identified as an enhanced Codexometer experiment and not a paper
-condition. Codexometer allows two hours per game by default because
-discovery runs can be substantially longer than ordinary coding benchmarks.
-The headless form can set another finite boundary explicitly; for example:
+The published Codex condition is still `gpt-5.6-sol` with `high`. Run it
+explicitly if that pair is available in your catalog:
 
 ```sh
-codexometer --digbench-game P-3 \
-  --digbench-model gpt-5.6-terra \
-  --digbench-effort medium \
-  --digbench-timeout 12h
+codexometer --digbench-game P-1 --digbench-model gpt-5.6-sol --digbench-effort high
 ```
+
+DigBench Scope labels that exact model and effort as the published condition.
+For another exploratory run, or if the default is unavailable, pick an
+available pair from **Scope** and pass it with `--digbench-model` and
+`--digbench-effort`. Codexometer does not switch models automatically.
+`xhigh` is an enhanced Codexometer experiment, not a paper condition.
+Runs time out after two hours by default; use `--digbench-timeout` to change it.
 
 The command creates a fresh remote DigBench session, so invoking it is an
 external write as well as a model run that consumes either Codex subscription

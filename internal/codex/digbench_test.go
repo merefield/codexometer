@@ -594,7 +594,9 @@ func TestFindDigBenchCombinationRequiresExactEffort(t *testing.T) {
 	if err != nil || combination.effort != "high" {
 		t.Fatalf("combination = %#v, error = %v", combination, err)
 	}
-	if _, err := findDigBenchCombination(models, "gpt-5.6-sol", "max"); err == nil {
-		t.Fatal("unsupported effort was accepted")
+	if _, err := findDigBenchCombination(models, "gpt-5.6-sol", "max"); err == nil ||
+		!strings.Contains(err.Error(), "gpt-5.6-sol/max is unavailable") ||
+		!strings.Contains(err.Error(), "--digbench-model and --digbench-effort") {
+		t.Fatalf("expected actionable unavailable-pair error, got %v", err)
 	}
 }
