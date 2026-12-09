@@ -158,6 +158,8 @@ The setting applies to that launch only. **Quota resets, folder trust and Full A
 
 ## Quota estimates, resets, and session attention
 
+With Codex 0.175.0+, a default gateway with a configured usage endpoint can report monthly spend instead of ChatGPT quota. The terminal and browser display it in USD, without a gauge for uncapped spend. Gateway spend does not count towards ChatGPT quota recovery or enable a quota reset.
+
 API-equivalent figures are workload-dependent estimates, not your subscription’s cash value or a statement of OpenAI’s private quota formula. They need clean observed quota movement to learn, show uncertainty, and restart learning when Codexometer is relaunched. Pricing uses published input, cached-input, and output rates where the model and usage are known; missing data is not treated as free.
 
 Quota API-EQ also accounts for **requested Fast-mode premiums** on supported maintained models, per response, including applicable cache and long-context pricing. `TIER*` marks requested-tier estimates; `STD 100%` provides a standard-price comparison when space permits. Missing tier evidence is flagged `STD?` or `TIER*?` with LOW confidence. These are not confirmed charges: the observed data does not expose the actual billed tier, and quota percentages are never multiplied. Benchmark rankings remain standard-price comparisons. See the [Fast-mode estimation guidance](https://github.com/merefield/codexometer#service-tiers-and-pricing-uncertainty).
@@ -271,7 +273,7 @@ Before a run, Codexometer shows the planned number of persisted remote sessions 
 
 Without a DigBench token, the integration remains hidden and the normal Codexometer experience is unchanged. Tokens can be created from the [DigBench account page](https://digbench.ai/account/tokens).
 
-Prefer a non-interactive run? `codexometer --digbench-game P-1` runs a named game headlessly; model, reasoning, and finite timeout options are documented in the README. This creates a persisted remote game session and consumes model usage just like the interactive runner.
+Prefer a non-interactive run? `codexometer --digbench-game P-1` runs a named game headlessly. Exploratory runs default to `gpt-6.2-sol` at `high`; the paper comparison remains `gpt-5.6-sol` at `high`. Model, reasoning, and finite timeout options are documented in the README. This creates a persisted remote game session and consumes model usage just like the interactive runner.
 
 ## Privacy, authentication, and cost
 
