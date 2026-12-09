@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "KUUKAUSIKULUT",
+  "CAP REACHED": "KATTO SAAVUTETTU",
+  "CAP NOT REACHED": "KATTOA EI OLE SAAVUTETTU",
+  "CAP STATUS UNKNOWN": "KATON TILA EI TIEDOSSA",
+  "PERIOD ENDS": "KAUSI PÄÄTTYY",
   "TRUST THIS FOLDER?": "LUOTETAANKO TÄHÄN KANSIOON?",
   "[ (T) Trust & send ]": "[ (T) Luota ja lähetä ]",
   "[ Esc Back ]": "[ Esc Takaisin ]",

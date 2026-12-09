@@ -117,7 +117,7 @@ func (m Model) resetLabel() string {
 }
 
 func (m Model) resetFullLabel() string {
-	if !m.meterView.isQuota() {
+	if !m.meterView.isQuota() || m.snapshot.SpendOnly() {
 		return ""
 	}
 	if m.resetBusy {
@@ -137,7 +137,7 @@ func (m Model) resetFullLabel() string {
 	}
 	if m.resetThreshold > 0 && m.meterView != viewResets && !m.resetExpiringSoon() {
 		eligible := false
-		for _, meter := range m.snapshot.Meters() {
+		for _, meter := range m.snapshot.QuotaMeters() {
 			if meter.Window.UsedPercent >= m.resetThreshold {
 				eligible = true
 				break

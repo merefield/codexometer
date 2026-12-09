@@ -48,7 +48,7 @@ func TestScheduledGoalUsesReviewedNativeGoalAndAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.mu.Lock()
-	f.catalogues = map[string]map[string]any{"account/read": reply}
+	f.catalogues = map[string]map[string]any{"account/read": reply, "account/rateLimits/read": scheduledQuotaLimits()}
 	f.mu.Unlock()
 	root, err := p.SessionCommands(ctx, "one", "goal")
 	found := false
@@ -139,6 +139,19 @@ func TestScheduledGoalUsesReviewedNativeGoalAndAccount(t *testing.T) {
 	}, target, &generation, stillCurrent); !errors.Is(err, errDaemonWriteGuardRejected) {
 		t.Fatal("a newer turn must invalidate prior evidence at the socket write", err)
 	}
+	var gatewayReply map[string]any
+	if err := json.Unmarshal([]byte(scheduledGatewayLimits), &gatewayReply); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	f.catalogues["account/rateLimits/read"] = gatewayReply
+	f.mu.Unlock()
+	if err := p.ResumeScheduledGoal(ctx, "one", account, target); !errors.Is(err, ErrScheduledGoalNotReady) {
+		t.Fatal("gateway switch with the same workspace must leave the goal pending", err)
+	}
+	f.mu.Lock()
+	f.catalogues["account/rateLimits/read"] = scheduledQuotaLimits()
+	f.mu.Unlock()
 	if err := p.ResumeScheduledGoal(ctx, "one", account, target); err != nil {
 		t.Fatal("native goal resume failed", err)
 	}

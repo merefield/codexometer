@@ -43,6 +43,12 @@ func TestBrowserProjectionFixtures(t *testing.T) {
 	add("fast", 75, 100, now.Add(75*time.Minute), nil)
 	add("end", 100, 100, now.Add(-50*time.Minute), nil)
 	meters["unknown"] = meter{Name: "unknown", Used: 40, Plot: quotagraph.ProjectPlot(codex.Window{}, nil, now)}
+	spend := newStore()
+	spend.quota(codex.Snapshot{RateLimitsByLimitID: map[string]codex.RateLimitSnapshot{
+		"capped":   {LimitName: new("Capped gateway"), SpendControlReached: new(false), IndividualLimit: &codex.IndividualLimit{Unit: "usd", Limit: "12.35", Used: "12.3456789", ResetsAt: end.Unix()}},
+		"uncapped": {LimitName: new("Uncapped gateway"), SpendControlReached: new(false), IndividualLimit: &codex.IndividualLimit{Unit: "usd", Limit: "unlimited", Used: "22.3400", RemainingPercent: 100, ResetsAt: end.Unix()}},
+	}}, nil, now)
+	meters["gatewayCapped"], meters["gatewayUncapped"] = spend.state.Meters[0], spend.state.Meters[1]
 	used := 12500.0
 	reports := &codex.UsageReports{DailyStatus: "OPENAI", PlanStatus: "OPENAI", Daily: &codex.DailyUsageReport{Units: "RELATIVE USAGE", From: "2026-09-04", Through: "2026-10-03", FetchedAt: time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC), Days: []codex.UsageBreakdownDay{
 		{Date: "2026-10-01", Total: 2, Groups: map[string]map[string]float64{"model": {"older-model": 2}}},

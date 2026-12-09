@@ -278,6 +278,40 @@
         ]
       }
     },
+    "gatewayCapped": {
+      "name": "Capped gateway // MONTHLY SPEND",
+      "used": 100,
+      "duration": null,
+      "reset": 1789387200,
+      "details": "$12.3456789 SPENT // $12.35 CAP",
+      "spend": {
+        "capped": true,
+        "status": "CAP NOT REACHED"
+      },
+      "trail": null,
+      "plot": {
+        "elapsed": 0,
+        "known": false,
+        "modes": null
+      }
+    },
+    "gatewayUncapped": {
+      "name": "Uncapped gateway // MONTHLY SPEND",
+      "used": 0,
+      "duration": null,
+      "reset": 1789387200,
+      "details": "$22.3400 SPENT // NO CAP",
+      "spend": {
+        "capped": false,
+        "status": ""
+      },
+      "trail": null,
+      "plot": {
+        "elapsed": 0,
+        "known": false,
+        "modes": null
+      }
+    },
     "overFlat": {
       "name": "overFlat",
       "used": 80,

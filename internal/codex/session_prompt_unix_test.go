@@ -18,6 +18,7 @@ import (
 type promptTestFault struct {
 	method     string
 	beforeRead func()
+	quotaReply string
 }
 
 const scheduledPromptAccount = `{"account":{"type":"chatgpt","email":"test@example.test"},"workspaceRouting":{"chatgptAccountId":"original"}}`
@@ -51,6 +52,13 @@ func promptProvider(t *testing.T, runtime string, faults ...promptTestFault) (*d
 				result := map[string]any{}
 				if e.Method == "account/read" {
 					_ = json.Unmarshal([]byte(scheduledPromptAccount), &result)
+				}
+				if e.Method == "account/rateLimits/read" {
+					result = scheduledQuotaLimits()
+					if len(faults) > 0 && faults[0].quotaReply != "" {
+						result = nil
+						_ = json.Unmarshal([]byte(faults[0].quotaReply), &result)
+					}
 				}
 				if e.Method == "thread/read" {
 					result = map[string]any{"thread": map[string]any{"status": map[string]any{"type": runtime}}}
@@ -105,6 +113,24 @@ func TestScheduledPromptRejectsWorkspaceSwitchBeforeSending(t *testing.T) {
 				t.Fatal("incorrect prompt dispatch", sent)
 			}
 		})
+	}
+}
+
+func TestScheduledPromptRejectsGatewaySwitchWithSameWorkspace(t *testing.T) {
+	p, received := promptProvider(t, "idle", promptTestFault{quotaReply: scheduledGatewayLimits})
+	account := quotaAccount(fingerprintAccount(json.RawMessage(scheduledPromptAccount)), "original")
+	token := p.SessionPrompt("root").Token
+	if err := p.SendScheduledPrompt(t.Context(), token, "Continue", account); !errors.Is(err, ErrScheduledQuotaUnverified) {
+		t.Fatal("spend-only preflight did not defer the prompt", err)
+	}
+	if len(received) != 2 {
+		t.Fatalf("expected two reads and no write, saw %d requests", len(received))
+	}
+	if first, second := <-received, <-received; first.Method != "account/read" || second.Method != "account/rateLimits/read" || string(second.Params) != `{"excludeResetCreditDetails":true}` {
+		t.Fatal("expected a fresh, lightweight quota read", first.Method, second.Method, string(second.Params))
+	}
+	if p.SessionPrompt("root").Token != token {
+		t.Fatal("blocked dispatch consumed the prompt offer")
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 
 func WindowKeys(s codex.Snapshot) []string {
 	var keys []string
-	for _, m := range s.Meters() {
+	for _, m := range s.QuotaMeters() {
 		keys = append(keys, m.DefinitionKey())
 	}
 	return keys
@@ -32,7 +32,7 @@ func QuotaReady(s codex.Snapshot, now time.Time) bool {
 	if !Fresh(s, now) || s.OrdinaryUsageAllowed != nil && !*s.OrdinaryUsageAllowed {
 		return false
 	}
-	meters := s.Meters()
+	meters := s.QuotaMeters()
 	if len(meters) == 0 {
 		return false
 	}
@@ -59,7 +59,7 @@ func QuotaReady(s codex.Snapshot, now time.Time) bool {
 // A modern server can explicitly report that availability is unknown (null).
 // Only servers/fixtures that omit the field retain the old meter-based fallback.
 func QuotaRecoveryConfirmed(s codex.Snapshot) bool {
-	return !s.QuotaPermissionReported || s.OrdinaryUsageAllowed != nil && *s.OrdinaryUsageAllowed
+	return !s.SpendOnly() && (!s.QuotaPermissionReported || s.OrdinaryUsageAllowed != nil && *s.OrdinaryUsageAllowed)
 }
 
 func (j Job) WaitingForConfirmedQuota(s codex.Snapshot) bool {
@@ -67,5 +67,5 @@ func (j Job) WaitingForConfirmedQuota(s codex.Snapshot) bool {
 }
 
 func Fresh(s codex.Snapshot, now time.Time) bool {
-	return s.AccountFingerprint != "" && !s.FetchedAt.IsZero() && !now.Before(s.FetchedAt) && now.Sub(s.FetchedAt) <= 90*time.Second
+	return s.AccountFingerprint != "" && !s.FetchedAt.IsZero() && !now.Before(s.FetchedAt) && now.Sub(s.FetchedAt) <= 90*time.Second && !s.SpendOnly()
 }

@@ -46,6 +46,19 @@
   }
 </script>
 
+{#snippet gauge(value: number, label: string)}
+  <div
+    class="gauge"
+    role="meter"
+    aria-label={label}
+    aria-valuenow={value}
+    aria-valuemin="0"
+    aria-valuemax="100"
+  >
+    <div style:width={`${value}%`}></div>
+  </div>
+{/snippet}
+
 <nav class="secondary" aria-label="Quota view">
   {#each views as item}<a
       href={'#/quota/' + item}
@@ -101,107 +114,117 @@
         {@const cyclePercent = cycle === null ? null : Math.round(cycle)}
         <section class="panel quota-card">
           <h2>{meter.name}</h2>
-          <div class="spread" class:pie-stats={view === 'pie'}>
-            {#if view === 'fuel'}<span>FREE {100 - meter.used}%</span><span
-                class="muted">USED {meter.used}%</span
-              >{:else}<span>USED {meter.used}%</span><span class="muted"
-                >FREE {100 - meter.used}%</span
-              >{/if}
-          </div>
-          <div
-            class="meter-graphic"
-            class:bar-graphic={view === 'bars' || view === 'fuel'}
-          >
-            {#if view === 'pie'}
-              <div class="pie-graphic">
-                <div class="pie-wrap">
-                  <svg
-                    viewBox="0 0 120 120"
-                    role="img"
-                    aria-label={`${meter.used}% quota used; ${cyclePercent === null ? 'reset cycle unavailable' : `${cyclePercent}% of reset cycle elapsed`}`}
-                  >
-                    <circle class="pie-base" cx="60" cy="60" r="46" />
-                    {#if meter.used >= 100}<circle
-                        class="pie-fill"
-                        cx="60"
-                        cy="60"
-                        r="46"
-                      />{:else if meter.used > 0}<path
-                        class="pie-fill"
-                        d={sector(meter.used)}
-                      />{/if}
-                    {#if cycle !== null}
-                      <circle class="pie-cycle-track" cx="60" cy="60" r="54" />
-                      {#if cycle > 0}
+          {#if meter.spend}
+            <p class="spend-amount">{meter.details}</p>
+            {#if meter.spend.status}<p class="muted">
+                {meter.spend.status}
+              </p>{/if}
+            {#if meter.spend.capped}
+              {@render gauge(meter.used, 'Spend cap used (rounded)')}
+            {/if}
+            {#if meter.reset}<p class="muted">
+                PERIOD ENDS // {date(meter.reset)}
+              </p>{/if}
+          {:else}
+            <div class="spread" class:pie-stats={view === 'pie'}>
+              {#if view === 'fuel'}<span>FREE {100 - meter.used}%</span><span
+                  class="muted">USED {meter.used}%</span
+                >{:else}<span>USED {meter.used}%</span><span class="muted"
+                  >FREE {100 - meter.used}%</span
+                >{/if}
+            </div>
+            <div
+              class="meter-graphic"
+              class:bar-graphic={view === 'bars' || view === 'fuel'}
+            >
+              {#if view === 'pie'}
+                <div class="pie-graphic">
+                  <div class="pie-wrap">
+                    <svg
+                      viewBox="0 0 120 120"
+                      role="img"
+                      aria-label={`${meter.used}% quota used; ${cyclePercent === null ? 'reset cycle unavailable' : `${cyclePercent}% of reset cycle elapsed`}`}
+                    >
+                      <circle class="pie-base" cx="60" cy="60" r="46" />
+                      {#if meter.used >= 100}<circle
+                          class="pie-fill"
+                          cx="60"
+                          cy="60"
+                          r="46"
+                        />{:else if meter.used > 0}<path
+                          class="pie-fill"
+                          d={sector(meter.used)}
+                        />{/if}
+                      {#if cycle !== null}
                         <circle
-                          class="pie-cycle-elapsed"
+                          class="pie-cycle-track"
                           cx="60"
                           cy="60"
                           r="54"
-                          pathLength="100"
-                          transform="rotate(-90 60 60)"
-                          stroke-dasharray={`${cycle} 100`}
                         />
+                        {#if cycle > 0}
+                          <circle
+                            class="pie-cycle-elapsed"
+                            cx="60"
+                            cy="60"
+                            r="54"
+                            pathLength="100"
+                            transform="rotate(-90 60 60)"
+                            stroke-dasharray={`${cycle} 100`}
+                          />
+                        {/if}
                       {/if}
-                    {/if}
-                  </svg>
+                    </svg>
+                  </div>
+                  <div class="pie-legend">
+                    <span>PIE&nbsp; // {meter.used}% USED</span>
+                    {#if cyclePercent !== null}<span>
+                        RING // {cyclePercent}% ELAPSED
+                      </span>{/if}
+                  </div>
                 </div>
-                <div class="pie-legend">
-                  <span>PIE&nbsp; // {meter.used}% USED</span>
-                  {#if cyclePercent !== null}<span>
-                      RING // {cyclePercent}% ELAPSED
-                    </span>{/if}
-                </div>
-              </div>
-            {:else if view === 'pace'}
-              {#if cycle !== null}
-                <ConsumptionPace
-                  used={meter.used}
-                  elapsed={cycle}
-                  trail={meter.trail || []}
-                  plot={meter.plot}
-                />
-              {:else}<p class="empty">
-                  Cycle duration or reset date unavailable — position cannot be
-                  plotted.
-                </p>{/if}
-            {:else}
-              <div
-                class="gauge"
-                role="meter"
-                aria-label={view === 'fuel' ? 'Fuel remaining' : 'Quota used'}
-                aria-valuenow={view === 'fuel' ? 100 - meter.used : meter.used}
-                aria-valuemin="0"
-                aria-valuemax="100"
-              >
-                <div
-                  style:width={`${view === 'fuel' ? 100 - meter.used : meter.used}%`}
-                ></div>
-              </div>
-              {#if view === 'fuel'}<div class="spread muted">
-                  <span>EMPTY</span><span>FULL</span>
-                </div>{/if}
-              {#if cycle !== null}<p class="eyebrow">
-                  RESET CYCLE // {Math.floor(cycle)}% ELAPSED
-                </p>
-                <div class="gauge timeline">
-                  <div
-                    style:width={`${view === 'fuel' ? 100 - cycle : cycle}%`}
-                  ></div>
-                </div>{/if}
-            {/if}
-          </div>
-          <p class="muted">
-            {#if view === 'pie'}
-              {#if cyclePercent === null}
-                RESET CYCLE UNAVAILABLE ·
-              {:else}<span class="pie-compact-cycle">
-                  RING {cyclePercent}% ELAPSED ·
-                </span>{/if}
-            {/if}
-            RESETS // {date(meter.reset)}
-          </p>
-          {#if meter.details}<p>{meter.details}</p>{/if}
+              {:else if view === 'pace'}
+                {#if cycle !== null}
+                  <ConsumptionPace
+                    used={meter.used}
+                    elapsed={cycle}
+                    trail={meter.trail || []}
+                    plot={meter.plot}
+                  />
+                {:else}<p class="empty">
+                    Cycle duration or reset date unavailable — position cannot
+                    be plotted.
+                  </p>{/if}
+              {:else}
+                {@render gauge(
+                  view === 'fuel' ? 100 - meter.used : meter.used,
+                  view === 'fuel' ? 'Fuel remaining' : 'Quota used',
+                )}
+                {#if view === 'fuel'}<div class="spread muted">
+                    <span>EMPTY</span><span>FULL</span>
+                  </div>{/if}
+                {#if cycle !== null}<p class="eyebrow">
+                    RESET CYCLE // {Math.floor(cycle)}% ELAPSED
+                  </p>
+                  <div class="gauge timeline">
+                    <div
+                      style:width={`${view === 'fuel' ? 100 - cycle : cycle}%`}
+                    ></div>
+                  </div>{/if}
+              {/if}
+            </div>
+            <p class="muted">
+              {#if view === 'pie'}
+                {#if cyclePercent === null}
+                  RESET CYCLE UNAVAILABLE ·
+                {:else}<span class="pie-compact-cycle">
+                    RING {cyclePercent}% ELAPSED ·
+                  </span>{/if}
+              {/if}
+              RESETS // {date(meter.reset)}
+            </p>
+            {#if meter.details}<p>{meter.details}</p>{/if}
+          {/if}
         </section>
       {/each}
     </div>
@@ -216,6 +239,9 @@
 {/if}
 
 <style>
+  .spend-amount {
+    overflow-wrap: anywhere;
+  }
   .usage-diagnostic {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

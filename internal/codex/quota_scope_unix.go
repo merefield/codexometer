@@ -39,16 +39,28 @@ func (p *daemonStatusProvider) verifyQuotaAccount(ctx context.Context, conn *web
 		return errQuotaAccountChanged
 	}
 	workspace := workspaceRoutingID(raw)
+	// Identity alone does not prove that the current provider supplies quota.
+	// Re-read limits even if account/read already confirmed the workspace.
+	var limits struct {
+		AccountID           string                       `json:"accountId"`
+		RateLimits          *RateLimitSnapshot           `json:"rateLimits"`
+		RateLimitsByLimitID map[string]RateLimitSnapshot `json:"rateLimitsByLimitId"`
+	}
+	if p.requestOn(ctx, conn, "account/rateLimits/read", map[string]bool{"excludeResetCreditDetails": true}, &limits) != nil {
+		return ErrScheduledQuotaUnverified
+	}
+	if (limits.RateLimits != nil && limits.RateLimits.SpendOnly()) || (Snapshot{RateLimitsByLimitID: limits.RateLimitsByLimitID}).SpendOnly() {
+		return ErrScheduledQuotaUnverified
+	}
+	if limits.AccountID == "" && limits.RateLimits == nil && len(limits.RateLimitsByLimitID) == 0 {
+		return ErrScheduledQuotaUnverified
+	}
+	if workspace != "" && limits.AccountID != "" && workspace != limits.AccountID {
+		return ErrScheduledQuotaUnverified
+	}
 	if workspace == "" {
-		var limits struct {
-			AccountID  string             `json:"accountId"`
-			RateLimits *RateLimitSnapshot `json:"rateLimits"`
-		}
-		if p.requestOn(ctx, conn, "account/rateLimits/read", map[string]bool{"excludeResetCreditDetails": true}, &limits) != nil {
-			return ErrScheduledQuotaUnverified
-		}
 		workspace = limits.AccountID
-		if workspace == "" && (scoped || limits.RateLimits == nil) {
+		if workspace == "" && scoped {
 			return ErrScheduledQuotaUnverified
 		}
 	}

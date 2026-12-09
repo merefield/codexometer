@@ -86,21 +86,32 @@ func snapshotQuotaSignal(snapshot codex.Snapshot, now time.Time) quotaSignal {
 		return quotaSignal{health: quotaHealthExhausted, cause: cause}
 	}
 	meters := snapshot.Meters()
-	if len(meters) == 0 {
-		return quotaSignal{health: quotaHealthUnknown}
-	}
 	health := quotaHealthClear
 	cause := ""
 	allZero := true
+	observed := false
 	for _, meter := range meters {
-		if meter.Window.UsedPercent != 0 {
+		window := meter.Window
+		if meter.Spend != nil {
+			if !meter.Spend.Capped {
+				continue
+			}
+			// The rounded percentage can reach 100 before the actual cap.
+			// Only the explicit backend flag above establishes exhaustion.
+			window.UsedPercent = min(window.UsedPercent, 99)
+		}
+		observed = true
+		if meter.Spend != nil || window.UsedPercent != 0 {
 			allZero = false
 		}
-		candidate := windowQuotaHealth(meter.Window, now)
+		candidate := windowQuotaHealth(window, now)
 		if candidate > health {
 			health = candidate
 			cause = meterQuotaCause(meter)
 		}
+	}
+	if !observed {
+		return quotaSignal{health: quotaHealthUnknown}
 	}
 	if allZero {
 		return quotaSignal{health: quotaHealthFresh}
@@ -186,6 +197,9 @@ func snapshotLimitReachedCause(snapshot codex.Snapshot) (string, bool) {
 }
 
 func meterQuotaCause(meter codex.Meter) string {
+	if meter.Spend != nil {
+		return "SPEND"
+	}
 	if meter.Kind == codex.MeterIndividualLimit {
 		return "MONTHLY"
 	}

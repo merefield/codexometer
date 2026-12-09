@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "MÅNADSKOSTNAD",
+  "CAP REACHED": "TAK NÅTT",
+  "CAP NOT REACHED": "TAK INTE NÅTT",
+  "CAP STATUS UNKNOWN": "OKÄND STATUS FÖR TAK",
+  "PERIOD ENDS": "PERIODEN TAR SLUT",
   "TRUST THIS FOLDER?": "LITA PÅ DEN HÄR MAPPEN?",
   "[ (T) Trust & send ]": "[ (T) Lita på och skicka ]",
   "[ Esc Back ]": "[ Esc Tillbaka ]",

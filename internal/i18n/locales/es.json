@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "GASTO MENSUAL",
+  "CAP REACHED": "TOPE ALCANZADO",
+  "CAP NOT REACHED": "TOPE NO ALCANZADO",
+  "CAP STATUS UNKNOWN": "ESTADO DEL TOPE DESCONOCIDO",
+  "PERIOD ENDS": "FIN DEL PERIODO",
   "TRUST THIS FOLDER?": "¿CONFIAR EN ESTA CARPETA?",
   "[ (T) Trust & send ]": "[ (T) Confiar y enviar ]",
   "[ Esc Back ]": "[ Esc Volver ]",

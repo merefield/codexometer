@@ -992,6 +992,14 @@ choose one of these five views with its sub-tab or `v`:
    descriptions. Expiring credits appear first, non-expiring credits last.
    Scroll with Up/Down or Page Up/Page Down when necessary.
 
+With Codex 0.175.0 or newer, a default gateway configured with `usage_url` may
+return its monthly USD spend instead of ChatGPT quota. The terminal and browser
+show the reported amount and, when configured, a cap and rounded usage gauge.
+An uncapped account has no percentage gauge. Codex's cap status, not a rounded
+`100%`, determines whether the cap was reached. Gateway spend is neither
+ChatGPT credits nor an API-equivalent estimate, and doesn't enable resets,
+quota-driven model changes or scheduled work that needs confirmed ChatGPT quota.
+
 <details>
 <summary>See Pace in Nightshade</summary>
 

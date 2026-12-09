@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "MONTHLY SPEND",
+  "CAP REACHED": "CAP REACHED",
+  "CAP NOT REACHED": "CAP NOT REACHED",
+  "CAP STATUS UNKNOWN": "CAP STATUS UNKNOWN",
+  "PERIOD ENDS": "PERIOD ENDS",
   "TRUST THIS FOLDER?": "TRUST THIS FOLDER?",
   "[ (T) Trust & send ]": "[ (T) Trust & send ]",
   "[ Esc Back ]": "[ Esc Back ]",

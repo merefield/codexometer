@@ -2551,7 +2551,7 @@ func (m *Model) applyMonitorQuotaResult(message monitorFetchedMsg) {
 
 func (m *Model) startMonitorQuotaSnapshot(snapshot codex.Snapshot) {
 	m.monitorQuotaWindows = nil
-	for _, meter := range snapshot.Meters() {
+	for _, meter := range snapshot.QuotaMeters() {
 		reset := cloneInt64(meter.Window.ResetsAt)
 		m.monitorQuotaWindows = append(m.monitorQuotaWindows, monitorQuotaWindow{
 			key: monitorQuotaKey(meter), label: monitorQuotaLabel(meter),
@@ -2563,7 +2563,7 @@ func (m *Model) startMonitorQuotaSnapshot(snapshot codex.Snapshot) {
 
 func (m *Model) syncMonitorQuotaSnapshot(snapshot codex.Snapshot) {
 	seen := make(map[string]bool)
-	for _, meter := range snapshot.Meters() {
+	for _, meter := range snapshot.QuotaMeters() {
 		key := monitorQuotaKey(meter)
 		seen[key] = true
 		index := -1

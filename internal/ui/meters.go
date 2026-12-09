@@ -137,6 +137,9 @@ func renderMeter(width int, meter codex.Meter, view meterViewID, colors palette)
 }
 
 func renderMeterArea(width, height int, meter codex.Meter, view meterViewID, colors palette, graphs ...quotaPlotOptions) string {
+	if meter.Spend != nil {
+		return renderSpendMeter(width, height, meter, colors)
+	}
 	used := min(max(meter.Window.UsedPercent, 0), 100)
 	free := 100 - used
 	color := meterColor(used, colors)
@@ -249,6 +252,14 @@ func renderMeterArea(width, height int, meter codex.Meter, view meterViewID, col
 		bodyParts = []string{stats, colors.dimmed().Render(ansi.Truncate(detailLines[0], innerWidth, "")), visual, resetLine}
 	}
 	body := strings.Join(bodyParts, "\n")
+	frameHeight := 0
+	if height > 0 {
+		frameHeight = max(height-2, 1)
+	}
+	return frameSized(width, frameHeight, meterTitle(meter, innerWidth), body, color, colors)
+}
+
+func meterTitle(meter codex.Meter, innerWidth int) string {
 	title := i18n.WindowName(meter.Name)
 	if meter.Bucket != "codex" {
 		title = codex.DisplayName(meter.Bucket) + " // " + title
@@ -256,12 +267,44 @@ func renderMeterArea(width, height int, meter codex.Meter, view meterViewID, col
 	if meter.Kind == codex.MeterQuotaWindow {
 		title += i18n.Text(" LOOP")
 	}
-	title = ansi.Truncate(title, max(innerWidth-4, 1), "")
+	return ansi.Truncate(title, max(innerWidth-4, 1), "")
+}
+
+func renderSpendMeter(width, height int, meter codex.Meter, colors palette) string {
+	innerWidth := max(width-4, 1)
+	used := meter.Window.UsedPercent
+	status := meter.Spend.Status()
+	ink := colors.primary
+	if meter.Spend.Reached != nil && *meter.Spend.Reached {
+		ink = colors.danger
+	} else if meter.Spend.Capped && used >= 80 {
+		ink = colors.warning
+	}
+	// Keep the exact amount ahead of decoration on a compact terminal. A spend
+	// period supplies an end, but not a duration for quota pace or reset plots.
+	rows := strings.Split(ansi.Wrap(meter.Details, innerWidth, ""), "\n")
+	if status != "" {
+		if meter.Spend.Capped {
+			status = fmt.Sprintf("%d%% // %s", used, i18n.Text(status))
+		}
+		rows = append(rows, status)
+	}
+	if meter.Spend.Capped {
+		rows = append(rows, renderClassicBarSized(innerWidth, 1, used, ink, colors))
+	}
+	if meter.Window.ResetsAt != nil {
+		at := time.Unix(*meter.Window.ResetsAt, 0)
+		rows = append(rows, colors.dimmed().Render(i18n.Text("PERIOD ENDS")+" // "+at.Local().Format("2006-01-02 15:04")))
+	}
 	frameHeight := 0
 	if height > 0 {
 		frameHeight = max(height-2, 1)
+		rows = rows[:min(len(rows), frameHeight)]
 	}
-	return frameSized(width, frameHeight, title, body, color, colors)
+	for i, row := range rows {
+		rows[i] = ansi.Truncate(row, innerWidth, "…")
+	}
+	return frameSized(width, frameHeight, meterTitle(meter, innerWidth), strings.Join(rows, "\n"), ink, colors)
 }
 
 func formatResetDeadline(at time.Time) string {
