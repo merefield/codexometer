@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "РАСХОДЫ ЗА МЕСЯЦ",
+  "CAP REACHED": "ЛИМИТ РАСХОДОВ ДОСТИГНУТ",
+  "CAP NOT REACHED": "ЛИМИТ РАСХОДОВ НЕ ДОСТИГНУТ",
+  "CAP STATUS UNKNOWN": "СОСТОЯНИЕ ЛИМИТА НЕИЗВЕСТНО",
+  "PERIOD ENDS": "КОНЕЦ ПЕРИОДА",
   "TRUST THIS FOLDER?": "ДОВЕРЯТЬ ЭТОЙ ПАПКЕ?",
   "[ (T) Trust & send ]": "[ (T) Доверять и отправить ]",
   "[ Esc Back ]": "[ Esc Назад ]",

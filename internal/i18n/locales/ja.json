@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "月間支出",
+  "CAP REACHED": "支出上限に到達",
+  "CAP NOT REACHED": "支出上限に未到達",
+  "CAP STATUS UNKNOWN": "支出上限の状態は不明",
+  "PERIOD ENDS": "期間終了",
   "TRUST THIS FOLDER?": "このフォルダーを信頼しますか？",
   "[ (T) Trust & send ]": "[ (T) 信頼して送信 ]",
   "[ Esc Back ]": "[ Esc 戻る ]",

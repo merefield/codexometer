@@ -92,6 +92,9 @@ func (h *History) Observe(snapshot codex.Snapshot, failed bool, at time.Time) {
 	meters := snapshot.Meters()
 	next := make(map[Key]Series, len(meters))
 	for _, meter := range meters {
+		if meter.Spend != nil {
+			continue
+		}
 		key := meter.Key()
 		old := h.Series[key]
 		window := meter.Window

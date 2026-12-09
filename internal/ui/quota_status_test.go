@@ -103,6 +103,37 @@ func TestSnapshotQuotaSignalIncludesMonthlyLimitAndFreshReset(t *testing.T) {
 	}
 }
 
+func TestGatewayQuotaDisplayUsesReportedCapStatus(t *testing.T) {
+	now := time.Now()
+	limit := &codex.IndividualLimit{Unit: "usd", Used: "12.3456789", Limit: "12.35", ResetsAt: now.Add(time.Hour).Unix()}
+	s := codex.Snapshot{RateLimits: codex.RateLimitSnapshot{IndividualLimit: limit, SpendControlReached: new(false)}}
+	if signal := snapshotQuotaSignal(s, now); signal.health != quotaHealthNear || signal.cause != "SPEND" {
+		t.Fatalf("rounded 100%% is near, not exhausted: %+v", signal)
+	}
+	colors := paletteFor(themeNightshade)
+	for _, view := range []meterViewID{viewBars, viewPie, viewPace, viewFuel} {
+		text := ansi.Strip(renderMeterArea(62, 7, s.Meters()[0], view, colors))
+		if !strings.Contains(text, "$12.3456789 SPENT // $12.35 CAP") || !strings.Contains(text, "100% // CAP NOT REACHED") || !strings.Contains(text, "█") {
+			t.Errorf("missing capped spend in view %v: %s", view, text)
+		}
+	}
+	*s.RateLimits.SpendControlReached = true
+	if signal := snapshotQuotaSignal(s, now); signal.health != quotaHealthExhausted || signal.cause != "SPEND" {
+		t.Fatalf("missed exhausted spend cap: %+v", signal)
+	}
+	limit.Limit, limit.RemainingPercent = "unlimited", 100
+	*s.RateLimits.SpendControlReached = false
+	if got := snapshotQuotaHealth(s, now); got != quotaHealthUnknown {
+		t.Fatalf("uncapped spend is not a quota reading: %v", got)
+	}
+	for _, view := range []meterViewID{viewBars, viewPie, viewPace, viewFuel} {
+		text := ansi.Strip(renderMeterArea(62, 3, s.Meters()[0], view, colors))
+		if !strings.Contains(text, "$12.3456789 SPENT // NO CAP") || strings.ContainsAny(text, "%█░") {
+			t.Errorf("uncapped spend should not show a gauge in view %v: %s", view, text)
+		}
+	}
+}
+
 func TestQuotaHealthUsesSemanticSignalColors(t *testing.T) {
 	colors := paletteFor(themeNightshade)
 	for _, test := range []struct {

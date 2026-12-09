@@ -24,6 +24,7 @@ func TestQuotaAccountPreflightWithoutRouting(t *testing.T) {
 		{"scoped workspace changed", quotaAccount(account, "other"), modern, errQuotaAccountChanged},
 		{"scoped workspace not reported", quotaAccount(account, workspace), legacy, ErrScheduledQuotaUnverified},
 		{"legacy quota response", account, legacy, nil},
+		{"gateway is not quota", account, map[string]any{"rateLimits": map[string]any{"individualLimit": map[string]any{"unit": "usd", "limit": "unlimited"}}}, ErrScheduledQuotaUnverified},
 		{"invalid quota response", account, map[string]any{}, ErrScheduledQuotaUnverified},
 		{"quota read failed", account, nil, ErrScheduledQuotaUnverified},
 	} {

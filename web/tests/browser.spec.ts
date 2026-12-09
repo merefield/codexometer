@@ -4936,6 +4936,38 @@ test('old graph bookmarks and saved selections restore the renamed Pace view', a
   }
 });
 
+test('gateway spend shows exact USD and only graphs a real cap', async ({
+  page,
+  pairingURL,
+}) => {
+  await mockStream(page, {
+    meters: [
+      projections.meters.gatewayCapped,
+      projections.meters.gatewayUncapped,
+    ],
+    credits: [],
+    creditCount: 0,
+    sessions: [],
+    version: 'test',
+  });
+  await page.goto(pairingURL);
+  const capped = page.locator('.quota-card').filter({ hasText: '$12.3456789' });
+  const uncapped = page.locator('.quota-card').filter({ hasText: '$22.3400' });
+  for (const view of ['BARS', 'PIE', 'PACE', 'FUEL TANK']) {
+    await page.getByRole('link', { name: view, exact: true }).click();
+    await expect(capped).toContainText('$12.3456789 SPENT // $12.35 CAP');
+    await expect(capped).toContainText('CAP NOT REACHED');
+    await expect(capped.getByRole('meter')).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    );
+    await expect(uncapped).toContainText('$22.3400 SPENT // NO CAP');
+    await expect(uncapped).toContainText('PERIOD ENDS');
+    await expect(uncapped.locator('svg, [role="meter"]')).toHaveCount(0);
+    await expect(uncapped).not.toContainText(/CREDITS|0%/);
+  }
+});
+
 test('quota pie compares its clockwise slice with a live outer reset ring', async ({
   page,
   pairingURL,

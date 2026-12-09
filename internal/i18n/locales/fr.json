@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "DÉPENSES MENSUELLES",
+  "CAP REACHED": "PLAFOND ATTEINT",
+  "CAP NOT REACHED": "PLAFOND NON ATTEINT",
+  "CAP STATUS UNKNOWN": "ÉTAT DU PLAFOND INCONNU",
+  "PERIOD ENDS": "FIN DE PÉRIODE",
   "TRUST THIS FOLDER?": "FAIRE CONFIANCE À CE DOSSIER ?",
   "[ (T) Trust & send ]": "[ (T) Se fier et envoyer ]",
   "[ Esc Back ]": "[ Esc Retour ]",

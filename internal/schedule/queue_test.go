@@ -221,6 +221,26 @@ func TestQuotaReadiness(t *testing.T) {
 	}
 }
 
+func TestGatewaySpendCannotSupplyQuotaReadiness(t *testing.T) {
+	now := time.Now()
+	s := codex.Snapshot{AccountFingerprint: "a", FetchedAt: now, RateLimitsByLimitID: map[string]codex.RateLimitSnapshot{
+		"gateway": {IndividualLimit: &codex.IndividualLimit{Unit: "usd", Limit: "unlimited", Used: "12", RemainingPercent: 100}, SpendControlReached: new(false)},
+	}}
+	// This holds even if a server or adapter omits ordinaryUsageAllowed.
+	if QuotaReady(s, now) || QuotaRecoveryConfirmed(s) || len(WindowKeys(s)) != 0 {
+		t.Fatal("gateway spend is not evidence of available quota")
+	}
+	s.RateLimitsByLimitID["codex"] = codex.RateLimitSnapshot{Primary: &codex.Window{UsedPercent: 10}}
+	if !QuotaReady(s, now) || !QuotaRecoveryConfirmed(s) || len(WindowKeys(s)) != 1 {
+		t.Fatal("an accompanying spend meter must not hide genuine quota windows")
+	}
+	j := Job{Windows: WindowKeys(s)}
+	delete(s.RateLimitsByLimitID, "codex")
+	if Covers(j, s) {
+		t.Fatal("a provider switch cannot supply a missing quota window")
+	}
+}
+
 func TestInvalidJobs(t *testing.T) {
 	now := time.Now()
 	for _, j := range []Job{{Session: "s", Text: "hi", Trigger: "at", At: now.Add(-time.Minute)}, {Session: "s", Text: "\x1b[31mhello", Trigger: "quota"}, {Session: "s", Text: "hi", Trigger: "quota", At: now}, {Session: "s", Trigger: "quota"}} {

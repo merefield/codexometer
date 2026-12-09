@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "月度支出",
+  "CAP REACHED": "已达支出上限",
+  "CAP NOT REACHED": "未达支出上限",
+  "CAP STATUS UNKNOWN": "支出上限状态未知",
+  "PERIOD ENDS": "周期结束",
   "TRUST THIS FOLDER?": "信任此文件夹吗？",
   "[ (T) Trust & send ]": "[ (T) 信任并发送 ]",
   "[ Esc Back ]": "[ Esc 返回 ]",

@@ -50,6 +50,7 @@ type Credits struct {
 }
 
 type IndividualLimit struct {
+	Unit             string `json:"unit,omitempty"`
 	Limit            string `json:"limit"`
 	Used             string `json:"used"`
 	RemainingPercent int    `json:"remainingPercent"`
@@ -120,6 +121,7 @@ type Meter struct {
 	Kind    MeterKind
 	Details string
 	Slot    int // Backend slot: primary=0, secondary=1; never a display label.
+	Spend   *SpendMeter
 }
 
 // MeterKey identifies a backend allowance independently of labels, consumption
@@ -148,6 +150,7 @@ type MeterKind int
 const (
 	MeterQuotaWindow MeterKind = iota
 	MeterIndividualLimit
+	MeterMonthlySpend
 )
 
 // Meters flattens every returned limit bucket and window into display order.
@@ -185,6 +188,10 @@ func (s Snapshot) Meters() []Meter {
 			meters = append(meters, Meter{Bucket: name, LimitID: key, Name: windowName(*bucket.Secondary), Window: *bucket.Secondary, Slot: 1})
 		}
 		if bucket.IndividualLimit != nil {
+			if !bucket.IndividualLimit.isCredit() {
+				meters = append(meters, monthlySpendMeter(key, name, bucket))
+				continue
+			}
 			limit := bucket.IndividualLimit
 			var reset *int64
 			if limit.ResetsAt > 0 {

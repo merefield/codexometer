@@ -17,6 +17,28 @@ type specificResetFake struct {
 	ids []string
 }
 
+func TestGatewaySpendDoesNotOfferOrConfirmQuotaReset(t *testing.T) {
+	m, _ := resetModel()
+	m.snapshot.RateLimitsByLimitID = map[string]codex.RateLimitSnapshot{
+		"gateway": {IndividualLimit: &codex.IndividualLimit{Unit: "usd", Limit: "10", Used: "10"}},
+		"codex":   {Primary: &codex.Window{UsedPercent: 40}},
+	}
+	m.SetResetThreshold(80)
+	if got := m.resetFullLabel(); got != "" {
+		t.Fatalf("USD spend met the reset threshold: %s", got)
+	}
+	m.SetResetThreshold(0)
+	opened, _ := m.pressQuotaReset()
+	m = opened.(Model)
+	if m.resetConfirmUntil.IsZero() {
+		t.Fatal("test setup did not open a reset confirmation")
+	}
+	delete(m.snapshot.RateLimitsByLimitID, "codex")
+	if _, cmd := m.pressQuotaReset(); cmd != nil || m.resetFullLabel() != "" {
+		t.Fatal("gateway spend allowed confirmation of an earlier quota reset")
+	}
+}
+
 func TestUndisclosedResetExpiry(t *testing.T) {
 	m, _ := resetModel()
 	m.fetcher = &specificResetFake{}

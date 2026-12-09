@@ -47,6 +47,9 @@ func (p *daemonStatusProvider) verifyQuotaAccount(ctx context.Context, conn *web
 		if p.requestOn(ctx, conn, "account/rateLimits/read", map[string]bool{"excludeResetCreditDetails": true}, &limits) != nil {
 			return ErrScheduledQuotaUnverified
 		}
+		if limits.RateLimits != nil && limits.RateLimits.SpendOnly() {
+			return ErrScheduledQuotaUnverified
+		}
 		workspace = limits.AccountID
 		if workspace == "" && (scoped || limits.RateLimits == nil) {
 			return ErrScheduledQuotaUnverified

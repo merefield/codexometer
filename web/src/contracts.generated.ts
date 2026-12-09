@@ -128,8 +128,14 @@ export interface Meter {
   duration: number | null;
   reset: number | null;
   details: string;
+  spend?: MeterSpend | null;
   trail: Array<Point> | null;
   plot: QuotaPlot;
+}
+
+export interface MeterSpend {
+  capped: boolean;
+  status: string;
 }
 
 export interface PlanUsageBreakdown {

@@ -1,4 +1,9 @@
 {
+  "MONTHLY SPEND": "KUU KULUD",
+  "CAP REACHED": "KULULIMIIT TÄIS",
+  "CAP NOT REACHED": "KULULIMIIT POLE TÄIS",
+  "CAP STATUS UNKNOWN": "KULULIMIIDI OLEK TEADMATA",
+  "PERIOD ENDS": "PERIOOD LÕPEB",
   "TRUST THIS FOLDER?": "KAS USALDADA SEDA KAUSTA?",
   "[ (T) Trust & send ]": "[ (T) Usalda ja saada ]",
   "[ Esc Back ]": "[ Esc Tagasi ]",

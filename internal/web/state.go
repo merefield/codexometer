@@ -91,8 +91,14 @@ type meter struct {
 	Duration *int64          `json:"duration"`
 	Reset    *int64          `json:"reset"`
 	Details  string          `json:"details"`
+	Spend    *meterSpend     `json:"spend,omitempty"`
 	Trail    []zonePoint     `json:"trail"`
 	Plot     quotagraph.Plot `json:"plot"`
+}
+
+type meterSpend struct {
+	Capped bool   `json:"capped"`
+	Status string `json:"status"`
 }
 
 // Never use presentation labels as identity or expose the source limit IDs.
@@ -247,8 +253,12 @@ func (s *store) quota(q codex.Snapshot, err error, now time.Time) {
 		for _, m := range q.Meters() {
 			item := meter{Name: m.Bucket + " // " + m.Name, Used: max(0, min(100, m.Window.UsedPercent)), Duration: m.Window.WindowDurationMins, Reset: m.Window.ResetsAt, Details: m.Details}
 			item.identity = m.Key()
-			item.Trail = observeZone(item, previous, now, gap)
-			item.Plot = quotagraph.ProjectPlot(m.Window, item.Trail, now)
+			if m.Spend == nil {
+				item.Trail = observeZone(item, previous, now, gap)
+				item.Plot = quotagraph.ProjectPlot(m.Window, item.Trail, now)
+			} else {
+				item.Spend = &meterSpend{Capped: m.Spend.Capped, Status: m.Spend.Status()}
+			}
 			s.state.Meters = append(s.state.Meters, item)
 		}
 		s.state.CreditCount = 0
