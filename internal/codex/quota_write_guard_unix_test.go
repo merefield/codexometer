@@ -90,7 +90,7 @@ func TestScheduledGoalAccountChangesAfterLastPreflight(t *testing.T) {
 	f.mu.Lock()
 	f.goals["one"].Status = "usageLimited"
 	target := NewGoalResumeTarget(f.goals["one"])
-	f.catalogues = map[string]map[string]any{"account/read": accountReply}
+	f.catalogues = map[string]map[string]any{"account/read": accountReply, "account/rateLimits/read": scheduledQuotaLimits()}
 	f.goalReadHook = func() { paused <- pauseNextDaemonWrite(p) }
 	f.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

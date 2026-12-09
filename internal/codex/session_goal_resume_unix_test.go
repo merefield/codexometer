@@ -27,7 +27,7 @@ func TestScheduledGoalStopEvidenceAfterReconnect(t *testing.T) {
 			}
 			account := quotaAccount(fingerprintAccount(rawJSON(accountReply)), "original")
 			f.mu.Lock()
-			f.catalogues = map[string]map[string]any{"account/read": accountReply}
+			f.catalogues = map[string]map[string]any{"account/read": accountReply, "account/rateLimits/read": scheduledQuotaLimits()}
 			target := NewGoalResumeTarget(f.goals["one"])
 			f.goals["one"].Status = "usageLimited"
 			if tc.status != "" {
