@@ -1503,6 +1503,11 @@ creates nothing. Strict confirmation mode reviews the exact folder and first
 message before sending. If Codexometer cannot verify a send, it will not retry it.
 This is a Sessions control; there is no `/new` slash command in Codexometer yet.
 
+With Codex 0.176.0 or newer, a workspace can disallow local sessions on this
+device. Codexometer reports that policy before creating a thread, loading a
+saved thread or asking to grant folder trust. Saved previews are still
+readable, and sessions already loaded by Codex can still be opened.
+
 Named sessions show `<short session ID> // <name>` in the left telemetry panel's border
 title, with the directory path inside the box beneath model information when
 space permits. Names come from the local

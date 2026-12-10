@@ -171,6 +171,9 @@ func (p *daemonStatusProvider) resumeSaved(ctx context.Context, scope, cursor, i
 	if current, err := p.savedAccount(ctx, scope); err != nil || current != account {
 		return ErrSavedSessions
 	}
+	if err := p.checkLocalSessionPolicy(ctx, conn, generation, id); err != nil {
+		return err
+	}
 	var result struct {
 		Cwd, ApprovalsReviewer string
 		Thread                 struct{ ID string }
@@ -185,6 +188,9 @@ func (p *daemonStatusProvider) resumeSaved(ctx context.Context, scope, cursor, i
 	var rejected *daemonResponseError
 	var wire struct{ Code int }
 	if errors.As(err, &rejected) && json.Unmarshal([]byte(rejected.payload), &wire) == nil {
+		if localSessionPolicyRejected(rejected.payload) {
+			return ErrLocalSessionsDisabled
+		}
 		switch wire.Code {
 		case -32600, -32601, -32602: // Invalid request, method or parameters.
 			return ErrSavedSessions

@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/merefield/codexometer/internal/codex"
 	"github.com/merefield/codexometer/internal/confirmation"
+	"github.com/merefield/codexometer/internal/i18n"
 )
 
 func TestFinderCombinesFiltersWithoutHidingAttention(t *testing.T) {
@@ -338,6 +339,7 @@ func TestSavedResumeFailureDistinguishesUnknownOutcome(t *testing.T) {
 		held string
 	}{
 		{codex.ErrSavedSessions, "did not accept", ""},
+		{codex.ErrLocalSessionsDisabled, i18n.Text(codex.ErrLocalSessionsDisabled.Error()), ""},
 		{codex.ErrSavedResumeUncertain, "outcome unknown", "cold"},
 	} {
 		m := contextTestModel()

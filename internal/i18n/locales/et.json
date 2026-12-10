@@ -1,4 +1,6 @@
 {
+  "Local sessions are not allowed on this device.": "Kohalikud seansid pole selles seadmes lubatud.",
+  "Could not verify Codex local-session policy. Try again.": "Codexi kohalike seansside reegleid ei saanud kontrollida. Proovi uuesti.",
   "MONTHLY SPEND": "KUU KULUD",
   "CAP REACHED": "KULULIMIIT TÄIS",
   "CAP NOT REACHED": "KULULIMIIT POLE TÄIS",

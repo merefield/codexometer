@@ -1,4 +1,6 @@
 {
+  "Local sessions are not allowed on this device.": "No se permiten sesiones locales en este dispositivo.",
+  "Could not verify Codex local-session policy. Try again.": "No se pudo comprobar la política de sesiones locales de Codex. Inténtalo de nuevo.",
   "MONTHLY SPEND": "GASTO MENSUAL",
   "CAP REACHED": "TOPE ALCANZADO",
   "CAP NOT REACHED": "TOPE NO ALCANZADO",

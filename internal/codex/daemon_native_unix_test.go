@@ -20,7 +20,7 @@ func TestNativeCodexCompression(t *testing.T) {
 	if expected == "" && os.Getenv("CODEXOMETER_TEST_CODEX_164") == "1" {
 		expected = "0.164.0" // Retain the existing baseline test invocation.
 	}
-	versions := []string{"0.164.0", "0.166.0", "0.167.0", "0.167.1", "0.167.2", "0.168.0", "0.169.0", "0.170.0"}
+	versions := []string{"0.164.0", "0.166.0", "0.167.0", "0.167.1", "0.167.2", "0.168.0", "0.169.0", "0.170.0", "0.176.0"}
 	if expected == "" {
 		t.Skip("set CODEXOMETER_TEST_CODEX_VERSION to one of " + strings.Join(versions, ", ") + " with that Codex installed")
 	}
@@ -71,9 +71,19 @@ func TestNativeCodexCompression(t *testing.T) {
 	}
 	p.mu.Lock()
 	compressed := p.wire != nil && p.wire.decoder != nil
+	localPolicy := p.savedLocalPolicy
 	p.mu.Unlock()
 	if !compressed {
 		t.Fatal("Codex did not acknowledge zstd-stream-v1")
+	}
+	if expected == "0.176.0" {
+		conn, generation := p.currentTransport()
+		if !localPolicy {
+			t.Fatal("native Codex 0.176 connection did not enable the local policy preflight")
+		}
+		if err := p.checkLocalSessionPolicy(ctx, conn, generation, ""); err != nil {
+			t.Fatal("native unmanaged Codex should allow local sessions", err)
+		}
 	}
 	for range 5 {
 		var result struct {

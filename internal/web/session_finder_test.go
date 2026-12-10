@@ -66,6 +66,8 @@ func TestSavedResumeRouteReportsDefiniteAndUncertainOutcomes(t *testing.T) {
 		code int
 	}{
 		{codex.ErrSavedSessions, 409},
+		{codex.ErrLocalSessionsDisabled, 409},
+		{codex.ErrLocalSessionPolicyUnavailable, 409},
 		{codex.ErrSavedResumeUncertain, 502},
 	} {
 		p.err = tc.err
@@ -73,6 +75,9 @@ func TestSavedResumeRouteReportsDefiniteAndUncertainOutcomes(t *testing.T) {
 		s.handler().ServeHTTP(w, request(s, "POST", "/api/sessions/resume", `{"scope":"scope","id":"one"}`, token))
 		if w.Code != tc.code {
 			t.Fatalf("resume error %v mapped to %d: %s", tc.err, w.Code, w.Body.String())
+		}
+		if policy := codex.LocalSessionPolicyError(tc.err); policy != nil && w.Body.String() != policy.Error()+"\n" {
+			t.Fatal("missing reason for the policy refusal", w.Body.String())
 		}
 	}
 }

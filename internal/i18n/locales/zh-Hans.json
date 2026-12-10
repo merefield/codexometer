@@ -1,4 +1,6 @@
 {
+  "Local sessions are not allowed on this device.": "此设备不允许使用本地会话。",
+  "Could not verify Codex local-session policy. Try again.": "无法验证 Codex 的本地会话策略。请重试。",
   "MONTHLY SPEND": "月度支出",
   "CAP REACHED": "已达支出上限",
   "CAP NOT REACHED": "未达支出上限",
