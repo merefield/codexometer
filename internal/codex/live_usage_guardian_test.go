@@ -21,6 +21,9 @@ func TestGuardianPlanQuotaAccounting(t *testing.T) {
 		wantUnpriced, wantPriced       int64
 	}{
 		{name: "exact plan review", source: guardian, provider: "openai", limits: pro, ordinal: 11},
+		{name: "enterprise consumption", source: guardian, provider: "openai", limits: `{"limit_id":"codex","plan_type":"hc_consumption"}`, ordinal: 11},
+		{name: "enterprise law", source: guardian, provider: "openai", limits: `{"limit_id":"codex","plan_type":"law"}`, ordinal: 11},
+		{name: "enterprise financial services", source: guardian, provider: "openai", limits: `{"limit_id":"codex","plan_type":"finserv"}`, ordinal: 11},
 		{name: "split across polls", source: guardian, provider: "openai", limits: pro, ordinal: 11, split: true},
 		{name: "legacy plan review", source: guardian, provider: "openai", limits: pro, legacy: true},
 		{name: "shared daemon", source: guardian, provider: "openai", limits: pro, ordinal: 11, daemon: true},

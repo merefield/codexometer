@@ -35,7 +35,7 @@ func reportsChatGPTQuota(line []byte) bool {
 	}
 	switch event.Payload.Limits.Plan {
 	case "free", "go", "plus", "pro", "prolite", "promax", "team", "self_serve_business_prolite",
-		"self_serve_business_usage_based", "business", "ent26", "enterprise_cbp_automation",
+		"self_serve_business_usage_based", "business", "ent26", "hc_consumption", "law", "finserv", "enterprise_cbp_automation",
 		"enterprise_cbp_usage_based", "enterprise", "edu", "edu_plus", "edu_pro", "sci", "sci_plus":
 		return true
 	}
