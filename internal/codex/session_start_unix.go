@@ -121,6 +121,9 @@ func (p *daemonStatusProvider) startSession(ctx context.Context, scope, cwd, pro
 	if err != nil {
 		return "", ErrSessionStartUnavailable
 	}
+	if err = p.checkLocalSessionPolicy(ctx, conn, generation, ""); err != nil {
+		return "", err
+	}
 	err = p.newSessionTrust(ctx, conn, generation, scope, cwd)
 	if review == nil {
 		if err != nil {
@@ -143,6 +146,9 @@ func (p *daemonStatusProvider) startSession(ctx context.Context, scope, cwd, pro
 	case errors.Is(err, errDaemonWriteGuardRejected):
 		return "", ErrSessionStartUnavailable
 	case errors.As(err, &rejected):
+		if localSessionPolicyRejected(rejected.payload) {
+			return "", ErrLocalSessionsDisabled
+		}
 		return "", ErrSessionStartRejected
 	}
 	id := result.Thread.ID

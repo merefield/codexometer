@@ -1,4 +1,6 @@
 {
+  "Local sessions are not allowed on this device.": "このデバイスではローカルセッションは許可されていません。",
+  "Could not verify Codex local-session policy. Try again.": "Codex のローカルセッションポリシーを確認できませんでした。もう一度お試しください。",
   "MONTHLY SPEND": "月間支出",
   "CAP REACHED": "支出上限に到達",
   "CAP NOT REACHED": "支出上限に未到達",

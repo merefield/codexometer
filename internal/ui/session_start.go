@@ -242,6 +242,8 @@ func (m Model) renderNewSession(width, height int, colors palette) string {
 // Only these fixed sentinel messages are catalogue keys. Never translate or
 // display a raw protocol/diagnostic error. UI locale tests cover every key.
 var newSessionKnownErrors = [...]error{
+	codex.ErrLocalSessionsDisabled,
+	codex.ErrLocalSessionPolicyUnavailable,
 	codex.ErrSessionStartUnavailable,
 	codex.ErrSessionStartDirectory,
 	codex.ErrSessionStartTrust,

@@ -615,6 +615,11 @@ func (m Model) updateSessionFinder(message tea.Msg) (Model, tea.Cmd, bool) {
 		if r.resume {
 			if f.include && r.epoch == f.epoch && r.scope == f.scope {
 				f.loading, f.failed = false, false
+				if policy := codex.LocalSessionPolicyError(r.err); policy != nil {
+					f.resumeID = ""
+					f.resumeNotice = i18n.Text(policy.Error())
+					return m, nil, true
+				}
 				if r.err != nil && errors.Is(r.err, codex.ErrSavedSessions) {
 					f.resumeID = ""
 					f.resumeNotice = i18n.Text("Codex did not accept the resume.")

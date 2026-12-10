@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func startFixture(t *testing.T) (Client, *quotaDaemonFixture, string, string) {
+func startFixture(t *testing.T, agent ...string) (Client, *quotaDaemonFixture, string, string) {
 	t.Helper()
 	p, f := newQuotaDaemon(t)
 	cwd, err := filepath.EvalSymlinks(t.TempDir())
@@ -27,6 +27,9 @@ func startFixture(t *testing.T) (Client, *quotaDaemonFixture, string, string) {
 		}},
 		"thread/start": {"cwd": cwd, "thread": map[string]string{"id": "created"}},
 		"turn/start":   {"turn": map[string]string{"id": "turn-one"}},
+	}
+	if len(agent) > 0 {
+		f.catalogues["initialize"]["userAgent"] = agent[0]
 	}
 	if err := p.ensureConnected(t.Context()); err != nil {
 		t.Fatal(err)

@@ -1,4 +1,6 @@
 {
+  "Local sessions are not allowed on this device.": "Bu cihazda yerel oturumlara izin verilmiyor.",
+  "Could not verify Codex local-session policy. Try again.": "Codex’in yerel oturum ilkesi doğrulanamadı. Tekrar deneyin.",
   "MONTHLY SPEND": "AYLIK HARCAMA",
   "CAP REACHED": "HARCAMA SINIRINA ULAŞILDI",
   "CAP NOT REACHED": "HARCAMA SINIRINA ULAŞILMADI",

@@ -1,4 +1,6 @@
 {
+  "Local sessions are not allowed on this device.": "Paikalliset istunnot eivät ole sallittuja tällä laitteella.",
+  "Could not verify Codex local-session policy. Try again.": "Codexin paikallisten istuntojen käytäntöä ei voitu tarkistaa. Yritä uudelleen.",
   "MONTHLY SPEND": "KUUKAUSIKULUT",
   "CAP REACHED": "KATTO SAAVUTETTU",
   "CAP NOT REACHED": "KATTOA EI OLE SAAVUTETTU",

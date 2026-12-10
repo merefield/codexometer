@@ -53,6 +53,10 @@ func (s *server) resumeSession(w http.ResponseWriter, r *http.Request, target se
 	case errors.Is(err, codex.ErrSavedSessions):
 		http.Error(w, "Codex did not accept the resume.", http.StatusConflict)
 	default:
+		if policy := codex.LocalSessionPolicyError(err); policy != nil {
+			http.Error(w, policy.Error(), http.StatusConflict)
+			return
+		}
 		http.Error(w, "Resume outcome unknown. Check Codex before trying again.", http.StatusBadGateway)
 	}
 }

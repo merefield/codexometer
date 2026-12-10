@@ -1,4 +1,6 @@
 {
+  "Local sessions are not allowed on this device.": "Lokala sessioner är inte tillåtna på den här enheten.",
+  "Could not verify Codex local-session policy. Try again.": "Det gick inte att verifiera Codex policy för lokala sessioner. Försök igen.",
   "MONTHLY SPEND": "MÅNADSKOSTNAD",
   "CAP REACHED": "TAK NÅTT",
   "CAP NOT REACHED": "TAK INTE NÅTT",

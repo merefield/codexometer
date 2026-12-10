@@ -110,6 +110,10 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, target ses
 	id, err := s.starter.StartSession(r.Context(), target.Scope, target.Directory, target.Prompt)
 	firstMessageRejected := id != "" && errors.Is(err, codex.ErrSessionFirstPrompt)
 	if err != nil && !firstMessageRejected {
+		if policy := codex.LocalSessionPolicyError(err); policy != nil {
+			http.Error(w, policy.Error(), http.StatusConflict)
+			return
+		}
 		status := http.StatusBadGateway
 		switch err {
 		case codex.ErrSessionStartDirectory, codex.ErrSessionStartPrompt, codex.ErrSessionStartCommand,

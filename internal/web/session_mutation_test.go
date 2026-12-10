@@ -71,6 +71,8 @@ func TestNewSessionRouteRequiresWriteModePairingAndExactConsent(t *testing.T) {
 		firstMessageOnly bool
 	}{
 		{codex.ErrSessionStartTrust, 400, false},
+		{codex.ErrLocalSessionsDisabled, 409, false},
+		{codex.ErrLocalSessionPolicyUnavailable, 409, false},
 		{codex.SessionTrustRequired{Directory: "/other"}, 400, false},
 		{codex.ErrSessionTrustRestricted, 400, false},
 		{codex.ErrSessionStartRejected, 400, false},
@@ -80,6 +82,9 @@ func TestNewSessionRouteRequiresWriteModePairingAndExactConsent(t *testing.T) {
 		probe.err = tc.err
 		prepare()
 		reply := post(token, body, tc.code)
+		if policy := codex.LocalSessionPolicyError(tc.err); policy != nil && string(reply) != policy.Error()+"\n" {
+			t.Fatal("missing reason for the policy refusal", string(reply))
+		}
 		if tc.firstMessageOnly {
 			var result struct {
 				ID                   string
