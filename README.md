@@ -4135,7 +4135,7 @@ These are proposals, not delivery commitments.
 The Go 1.27 toolchain upgrades do not implement the work below. These are
 potential follow-ups, prioritised for reliability and maintainability rather
 than changing the dashboard's behaviour. The underlying capabilities arrived
-in [Go 1.27](https://go.dev/doc/go1.27); the project uses Go 1.27.4.
+in [Go 1.27](https://go.dev/doc/go1.27); the project uses Go 1.27.5.
 
 1. **Measure and optimise session JSON processing.** Benchmark representative
    large rollout histories and live app-server event streams, including CPU,
@@ -4253,7 +4253,7 @@ virtual clock rather than depending on millisecond wall-clock scheduling.
 
 Codexometer uses:
 
-- Go 1.27.4+
+- Go 1.27.5+
 - Bubble Tea v2 for the terminal event loop and declarative terminal modes
 - Lip Gloss v2 for adaptive ANSI styling and layout
 - Starlark for deterministic, hermetic benchmark-code evaluation
