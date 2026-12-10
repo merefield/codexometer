@@ -29,7 +29,11 @@ These are proposed priorities for Codexometer's session-monitoring/control role,
 
 Aliases on one row share the rating and implementation. Lifecycle commands share a thread-handoff foundation, so their costs should not be added as independent projects. P1 is a value/need ranking, not a claim that every P1 is a quick win. Work blocked on a foundation comes after that foundation even if it has the same priority.
 
-### Delivered through v0.37.0
+### Delivered through v0.37.2
+
+On Codex 0.176.0 and newer, `/resume` reports a managed local-session refusal for
+unloaded threads. Saved previews remain available and already-loaded threads
+can still be opened.
 
 - Native `/permissions` profiles, approval policies and Human/Auto-review reviewer selection, including quoted inline arguments and managed-policy checks.
 - Native `/approve` exact-denial retry consent, full inspection even with extra confirmations disabled, and root-thread-scoped assessment telemetry in terminal/web.
