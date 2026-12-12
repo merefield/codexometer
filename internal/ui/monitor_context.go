@@ -117,19 +117,56 @@ func (m Model) renderMonitorContextRow(width, height int, metrics string, s moni
 		return lipgloss.JoinHorizontal(lipgloss.Top, metrics, " ", m.renderExpandedContext(cw, height, s, colors))
 	}
 	_, cw, gw := m.contextColumns(width, s)
+	join := func(panel string) string {
+		parts := []string{metrics}
+		if panel != "" {
+			parts = append(parts, " ", panel)
+		}
+		if gw > 0 {
+			graph := m.renderMonitorGraphWithAction(gw, height, s.samples, i18n.Text("TOKEN BARS"), m.renderMonitorNavigation(gw, s.id, false, colors), colors)
+			parts = append(parts, " ", graph)
+		}
+		return lipgloss.JoinHorizontal(lipgloss.Top, parts...)
+	}
 	if cw == 0 {
-		graph := m.renderMonitorGraphWithAction(gw, height, s.samples, i18n.Text("TOKEN BARS"), m.renderMonitorNavigation(gw, s.id, false, colors), colors)
-		return lipgloss.JoinHorizontal(lipgloss.Top, metrics, " ", graph)
+		return join("")
 	}
 	if _, pending := m.sessionProfile(s); pending {
-		panel := m.renderSessionProfile(cw, height, s, colors)
-		row := lipgloss.JoinHorizontal(lipgloss.Top, metrics, " ", panel)
-		if gw > 0 {
-			row = lipgloss.JoinHorizontal(lipgloss.Top, row, " ", m.renderMonitorGraphWithAction(gw, height, s.samples, i18n.Text("TOKEN BARS"), m.renderMonitorNavigation(gw, s.id, false, colors), colors))
-		}
-		return row
+		return join(m.renderSessionProfile(cw, height, s, colors))
 	}
 	inner := max(cw-4, 1)
+	bodyRows := max(height-2, 1)
+	contentRows, dots := m.monitorSplitContextBody(s, inner, bodyRows)
+	// Keep the preview compact while letting its text scroll independently.
+	textRows := min(contentRows, 2)
+	scroll, scrolled := m.partialContextScroll(s)
+	lines, isProse := m.splitContextLines(s, inner)
+	if hasWorkingCommand(s.preview) {
+		lines = m.partialWorkingLines(s.preview, inner, contentRows, true, scrolled)
+		textRows = contentRows
+	}
+	lines, _ = contextWindow(lines, textRows, scroll, inner)
+	if !hasWorkingCommand(s.preview) && contentRows > textRows {
+		lines = append(lines, terminalLabel(s.preview.Source)+" // "+shortSessionID(s.preview.ThreadID)+" // "+contextAge(s.preview))
+	}
+	for i := range lines {
+		lines[i] = colors.label().Bold(!isProse).Render(ansi.Truncate(lines[i], inner, ""))
+	}
+	if dots != "" {
+		for len(lines) < bodyRows-1 {
+			lines = append(lines, "")
+		}
+		lines = append(lines, colors.label().Render(dots))
+	}
+	action := ""
+	if gw == 0 {
+		action = m.renderMonitorNavigation(cw, s.id, false, colors)
+	}
+	panel := frameSizedWithActions(cw, max(height-2, 1), contextTitle(s.preview), action, m.renderMonitorCopy(cw, s.id, colors), strings.Join(lines, "\n"), colors.primary, colors)
+	return join(panel)
+}
+
+func (m Model) splitContextLines(s monitorSession, inner int) ([]string, bool) {
 	text := codex.SanitizeSessionContext(s.preview.Text)
 	if text == "" {
 		text = codex.SanitizeSessionContext(s.preview.CurrentTask)
@@ -148,39 +185,7 @@ func (m Model) renderMonitorContextRow(width, height int, metrics string, s moni
 	if s.preview.Kind == codex.SessionContextApproval {
 		wrap = sessionWebLiteralTextLines
 	}
-	lines := wrap(text, inner)
-	bodyRows := max(height-2, 1)
-	contentRows, dots := m.monitorSplitContextBody(s, inner, bodyRows)
-	// At most two text rows keep the preview compact; the detail has the rest.
-	textRows := min(contentRows, 2)
-	if len(lines) > textRows {
-		lines = lines[:textRows]
-		lines[textRows-1] = ansi.Truncate(lines[textRows-1], max(inner-1, 0), "") + "…"
-	}
-	if hasWorkingCommand(s.preview) {
-		lines = m.workingContextLines(s.preview, inner, contentRows, true)
-	} else if contentRows > textRows {
-		lines = append(lines, terminalLabel(s.preview.Source)+" // "+shortSessionID(s.preview.ThreadID)+" // "+contextAge(s.preview))
-	}
-	for i := range lines {
-		lines[i] = colors.label().Bold(!isProse).Render(ansi.Truncate(lines[i], inner, ""))
-	}
-	if dots != "" {
-		for len(lines) < bodyRows-1 {
-			lines = append(lines, "")
-		}
-		lines = append(lines, colors.label().Render(dots))
-	}
-	action := ""
-	if gw == 0 {
-		action = m.renderMonitorNavigation(cw, s.id, false, colors)
-	}
-	panel := frameSizedWithActions(cw, max(height-2, 1), contextTitle(s.preview), action, m.renderMonitorCopy(cw, s.id, colors), strings.Join(lines, "\n"), colors.primary, colors)
-	row := lipgloss.JoinHorizontal(lipgloss.Top, metrics, " ", panel)
-	if gw > 0 {
-		row = lipgloss.JoinHorizontal(lipgloss.Top, row, " ", m.renderMonitorGraphWithAction(gw, height, s.samples, i18n.Text("TOKEN BARS"), m.renderMonitorNavigation(gw, s.id, false, colors), colors))
-	}
-	return row
+	return wrap(text, inner), isProse
 }
 
 func (m Model) monitorSplitContextBody(s monitorSession, width, rows int) (int, string) {
@@ -302,7 +307,8 @@ func (m *Model) scrollMonitorContext(delta int) {
 	if delta != 0 {
 		m.monitorReadIntent = m.monitorContextDetail
 	}
-	m.monitorContextScroll = min(max(m.monitorContextScroll+delta, 0), m.monitorContextScrollLimit())
+	limit := m.monitorContextScrollLimit()
+	m.monitorContextScroll = min(max(min(m.monitorContextScroll, limit)+delta, 0), limit)
 }
 
 func (m Model) monitorContextScrollLimit() int {
@@ -531,6 +537,9 @@ func (m Model) monitorContextAtInPass(x, y int) string {
 
 func (m Model) updateMonitorContextMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool) {
 	mouse := msg.Mouse()
+	if _, wheel := msg.(tea.MouseWheelMsg); wheel && m.scrollMonitorPane(mouse) {
+		return m, nil, true
+	}
 	_, click := msg.(tea.MouseClickMsg)
 	m.monitorContextHover = m.monitorContextAt(mouse.X, mouse.Y)
 	if click && mouse.Button == tea.MouseLeft && m.monitorContextHover != "" {
@@ -604,20 +613,6 @@ func (m Model) updateMonitorContextMouse(msg tea.MouseMsg) (Model, tea.Cmd, bool
 			}
 		}
 		return m, nil, true
-	}
-	if m.monitorContextDetail != "" && !m.contextTargetHidden() {
-		g := m.monitorDashboardLayout()
-		if mouse.Y >= g.meterY && mouse.Y < g.meterY+g.meterHeight {
-			switch mouse.Button {
-			case tea.MouseWheelUp:
-				m.clearMonitorHeaderFocus()
-				m.scrollMonitorContext(-3)
-			case tea.MouseWheelDown:
-				m.clearMonitorHeaderFocus()
-				m.scrollMonitorContext(3)
-			}
-			return m, nil, true
-		}
 	}
 	return m, nil, false
 }

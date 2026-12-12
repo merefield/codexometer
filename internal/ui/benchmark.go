@@ -520,8 +520,7 @@ func (m Model) renderBenchmarkScope(width, height int, colors palette) string {
 	bodyHeight := max(height-2, 1)
 	items := m.benchmarkScopeItems()
 	selectedEfforts := stringSetUI(m.benchmarkScope.Efforts)
-	start := min(max(m.benchmarkScopeScroll, 0), max(len(items)-bodyHeight, 0))
-	end := min(start+bodyHeight, len(items))
+	start, end := viewportRange(len(items), bodyHeight, m.benchmarkScopeScroll)
 	lines := make([]string, 0, bodyHeight)
 	for index := start; index < end; index++ {
 		lines = append(lines, m.renderBenchmarkScopeItem(items[index], index, innerWidth, colors, selectedEfforts))
@@ -537,6 +536,9 @@ func (m Model) renderBenchmarkScope(width, height int, colors palette) string {
 		title += fmt.Sprintf(" // %d/%d BENCHMARKS", len(m.benchmarkSelectedTaskIDs()), len(m.benchmarkTasksForSuite(m.benchmarkSelectedSuiteOption().id)))
 	}
 	title += i18n.Text(" // SPACE TOGGLE // ESC CANCEL")
+	if len(items) > bodyHeight {
+		title = fmt.Sprintf("%d–%d/%d ↑↓ // ", start+1, end, len(items)) + title
+	}
 	return frameSizedWithActions(
 		width,
 		bodyHeight,
@@ -751,7 +753,17 @@ func (m *Model) revealBenchmarkScopeCursor() {
 	} else if m.benchmarkScopeCursor >= m.benchmarkScopeScroll+pageSize {
 		m.benchmarkScopeScroll = m.benchmarkScopeCursor - pageSize + 1
 	}
-	m.benchmarkScopeScroll = min(max(m.benchmarkScopeScroll, 0), max(len(m.benchmarkScopeItems())-pageSize, 0))
+	m.benchmarkScopeScroll, _ = viewportRange(len(m.benchmarkScopeItems()), pageSize, m.benchmarkScopeScroll)
+}
+
+func (m *Model) scrollBenchmarkScope(delta int) {
+	rows := m.benchmarkScopePageSize()
+	total := len(m.benchmarkScopeItems())
+	start, _ := viewportRange(total, rows, m.benchmarkScopeScroll)
+	start, end := viewportRange(total, rows, start+delta*min(rows, 3))
+	m.benchmarkScopeScroll = start
+	m.benchmarkScopeCursor = min(max(m.benchmarkScopeCursor, start), max(end-1, start))
+	m.benchmarkScopeKeyboard = false
 }
 
 func (m Model) benchmarkScopePageSize() int {
@@ -839,11 +851,13 @@ func (m Model) benchmarkScopeItemAt(x, y int) (int, bool) {
 	}
 	dashboard := m.dashboardLayout()
 	localY := y - dashboard.meterY - 1
-	if x < 4 || x >= dashboard.contentWidth || localY < 0 || localY >= m.benchmarkScopePageSize() {
+	rows := m.benchmarkScopePageSize()
+	if x < 4 || x >= dashboard.contentWidth || localY < 0 || localY >= rows {
 		return 0, false
 	}
-	index := m.benchmarkScopeScroll + localY
-	if index < 0 || index >= len(m.benchmarkScopeItems()) {
+	start, end := viewportRange(len(m.benchmarkScopeItems()), rows, m.benchmarkScopeScroll)
+	index := start + localY
+	if index >= end {
 		return 0, false
 	}
 	return index, true
@@ -1342,18 +1356,21 @@ func (m Model) activeBenchmarkKey() string {
 
 func benchmarkVisibleResultRange(total, available, scroll int) (start, end int, banner bool) {
 	available = max(available, 0)
-	if total > available && available >= 2 {
-		pageSize := available - 1
-		maximumScroll := max(total-pageSize, 0)
-		scroll = min(max(scroll, 0), maximumScroll)
+	if total > available && available > 0 {
+		banner = available > 1
+		if banner {
+			available--
+		}
+		scroll = min(max(scroll, 0), total-available)
 		end = total - scroll
-		start = max(end-pageSize, 0)
-		return start, end, true
+		return end - available, end, banner
 	}
 	end = total
 	start = max(end-available, 0)
 	return start, end, false
 }
+
+func benchmarkResultCapacity(tableHeight int) int { return max(tableHeight-5, 0) }
 
 // benchmarkVisibleRows is shared by rendering and hit testing so only rows
 // actually drawn on screen can open a detail view.
@@ -1368,7 +1385,7 @@ func (m Model) benchmarkVisibleRows(width, height int) (rows []benchmarkTableRow
 		firstBodyLine++
 	}
 	ordered := m.orderedBenchmarkResults()
-	start, end, banner := benchmarkVisibleResultRange(len(ordered), max(bodyHeight-firstBodyLine, 0), m.benchmarkScroll)
+	start, end, banner := benchmarkVisibleResultRange(len(ordered), benchmarkResultCapacity(height), m.benchmarkScroll)
 	if banner {
 		firstBodyLine++
 	}

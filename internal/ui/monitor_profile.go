@@ -151,11 +151,13 @@ func (m Model) renderSessionProfile(width, height int, s monitorSession, colors 
 	doc := m.profileDocument(s, max(width-4, 1))
 	buttons := m.profileButtons(width, height, s)
 	rows, gap := monitorProfileBodyLayout(height, buttons)
+	offset, scrolled := m.partialContextScroll(s)
+	start, end := viewportRange(len(doc), rows, offset)
 	var body []string
-	for _, line := range doc[:min(len(doc), rows)] {
+	for _, line := range doc[start:end] {
 		body = append(body, line.render(colors))
 	}
-	if len(doc) > rows && rows > 0 {
+	if !scrolled && len(doc) > rows && rows > 0 {
 		body[rows-1] = colors.label().Render(ansi.Truncate(i18n.Text("QUOTA THRESHOLD")+" →", max(width-4, 1), ""))
 	}
 	if len(buttons) > 0 {

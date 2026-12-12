@@ -222,11 +222,11 @@ func (m *Model) activateHistory(action int) {
 		return
 	}
 	if action == 10 || action == 11 {
+		delta := 1
 		if action == 10 {
-			m.history.rowOffset = max(0, m.history.rowOffset-1)
-		} else {
-			m.history.rowOffset++
+			delta = -1
 		}
+		m.scrollUsageReport(delta)
 		return
 	}
 	if action == 7 || action == 8 {
@@ -324,7 +324,7 @@ func optionalUsageDuration(seconds *int64) string {
 	return (time.Duration(*seconds) * time.Second).Round(time.Second).String()
 }
 
-func (m Model) renderHistory(width, height int, colors palette) string {
+func (m Model) historyHeader(width int, colors palette) []string {
 	lines := []string{}
 	buttons := ""
 	row := 0
@@ -348,9 +348,24 @@ func (m Model) renderHistory(width, height int, colors palette) string {
 		}
 		buttons += label
 	}
-	lines = append(lines, buttons)
+	return append(lines, buttons)
+}
+
+func (m *Model) scrollUsageReport(delta int) {
+	if m.history.mode < 7 {
+		return
+	}
+	g := m.dashboardLayout()
+	colors := paletteFor(m.theme)
+	_, limit := m.renderUsageReport(g.contentWidth, g.meterHeight, colors, m.historyHeader(g.contentWidth, colors))
+	m.history.rowOffset = min(max(min(m.history.rowOffset, limit)+delta, 0), limit)
+}
+
+func (m Model) renderHistory(width, height int, colors palette) string {
+	lines := m.historyHeader(width, colors)
 	if m.history.mode >= 7 {
-		return m.renderUsageReport(width, height, colors, lines)
+		report, _ := m.renderUsageReport(width, height, colors, lines)
+		return report
 	}
 	data := m.history.data
 	lines = append(lines, colors.label().Render(i18n.Format("LIFETIME // %s TOKENS   PEAK DAY // %s   STREAK // %s DAYS", optionalUsage(data.Summary.LifetimeTokens), optionalUsage(data.Summary.PeakDailyTokens), optionalUsage(data.Summary.CurrentStreakDays))))

@@ -426,11 +426,5 @@ func (m Model) resetDetailLines(width int, colors palette) (result []string) {
 
 func (m Model) renderResets(width, height int, colors palette) string {
 	lines := m.resetDetailLines(max(width-4, 1), colors)
-	rows := max(height-2, 1)
-	start := min(m.resetScroll, max(len(lines)-rows, 0))
-	title := i18n.Text("RESETS")
-	if len(lines) > rows {
-		title += " // ↑↓ PgUp/PgDn"
-	}
-	return lipgloss.NewStyle().MaxWidth(width).MaxHeight(height).Render(frameSized(width, max(height-2, 1), title, strings.Join(lines[start:min(start+rows, len(lines))], "\n"), colors.primary, colors))
+	return renderScrollableQuotaPanel(width, height, i18n.Text("RESETS"), lines, m.resetScroll, colors)
 }

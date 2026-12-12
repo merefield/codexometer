@@ -46,6 +46,11 @@ func TestThresholdNavigationHitboxesAndScroll(t *testing.T) {
 		if next.(Model).thresholdScroll == 0 {
 			t.Fatal("Page Down did not scroll overflowing thresholds")
 		}
+		g = m.dashboardLayout()
+		next, _ = m.Update(tea.MouseWheelMsg{X: 4, Y: g.meterY + 1, Button: tea.MouseWheelDown})
+		if next.(Model).thresholdScroll != 3 {
+			t.Fatal("wheel over thresholds did not scroll")
+		}
 	}
 }
 

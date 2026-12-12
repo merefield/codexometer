@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"image/color"
 	"strings"
 	"testing"
@@ -11,6 +12,37 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/merefield/codexometer/internal/codex"
 )
+
+func TestUsageReportWheelIsBounded(t *testing.T) {
+	m := Model{meterView: viewUsage, width: 100, height: 26}
+	group := make(map[string]float64)
+	for i := range 30 {
+		group[fmt.Sprintf("source-%02d", i)] = float64(30 - i)
+	}
+	m.history.mode = 7
+	m.history.data.Reports = &codex.UsageReports{Daily: &codex.DailyUsageReport{
+		Units: "CREDITS", Days: []codex.UsageBreakdownDay{{Total: 465, Groups: map[string]map[string]float64{"surface": group}}},
+	}}
+	g := m.dashboardLayout()
+	point := tea.MouseWheelMsg{X: 5, Y: g.meterY + 1, Button: tea.MouseWheelDown}
+	next, _ := m.Update(point)
+	if next.(Model).history.rowOffset != 0 {
+		t.Fatal("wheel over Usage controls scrolled the report")
+	}
+	point.Y += 2
+	for range 30 {
+		next, _ := m.Update(point)
+		m = next.(Model)
+	}
+	if m.history.rowOffset == 0 || !strings.Contains(ansi.Strip(m.render()), "source-29") {
+		t.Fatal("wheel did not reach the last breakdown row")
+	}
+	point.Button = tea.MouseWheelUp
+	next, _ = m.Update(point)
+	if next.(Model).history.rowOffset != m.history.rowOffset-3 {
+		t.Fatal("first wheel up did not move away from the bottom")
+	}
+}
 
 func TestUsageReportValueColours(t *testing.T) {
 	for _, theme := range []themeID{themeHacker, themeRust, themeBlueSteel, themeUltraviolet, themeNightshade} {
