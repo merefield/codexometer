@@ -25,7 +25,7 @@ func usageReportValueStyle(colors palette, known bool, percent float64) lipgloss
 	}
 }
 
-func (m Model) renderUsageReport(width, height int, colors palette, lines []string) string {
+func (m Model) renderUsageReport(width, height int, colors palette, lines []string) (string, int) {
 	dim := colors.dimmed().Render
 	strong := colors.header().Render
 	warn := lipgloss.NewStyle().Foreground(colors.warning).Render
@@ -124,9 +124,9 @@ func (m Model) renderUsageReport(width, height int, colors palette, lines []stri
 		lines = append(lines, dim(strings.Repeat(" ", max(width-valueWidth, 0))+ansi.Truncate(heading, valueWidth, "")))
 	}
 	capacity := max(height-len(lines)-1, 0)
-	start := min(m.history.rowOffset, max(len(rows)-capacity, 0))
+	start, end := viewportRange(len(rows), capacity, m.history.rowOffset)
 	peak := distribution.Peak
-	for index, row := range rows[start:min(start+capacity, len(rows))] {
+	for index, row := range rows[start:end] {
 		name := ansi.Truncate(row.Name, nameWidth, "")
 		name += strings.Repeat(" ", max(nameWidth-ansi.StringWidth(name), 0))
 		fill := 0
@@ -158,5 +158,9 @@ func (m Model) renderUsageReport(width, height int, colors palette, lines []stri
 	for i := range lines {
 		lines[i] = ansi.Truncate(lines[i], max(width, 0), "")
 	}
-	return strings.Join(lines, "\n")
+	limit := 0
+	if capacity > 0 {
+		limit = max(len(rows)-capacity, 0)
+	}
+	return strings.Join(lines, "\n"), limit
 }

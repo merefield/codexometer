@@ -688,7 +688,7 @@ func (m Model) update(message tea.Msg) (tea.Model, tea.Cmd) {
 				return next, cmd
 			}
 		}
-		if m.meterView == viewResets {
+		if m.meterView == viewResets || m.meterView == viewThresholds {
 			step := 0
 			switch strings.ToLower(message.String()) {
 			case "up":
@@ -701,26 +701,7 @@ func (m Model) update(message tea.Msg) (tea.Model, tea.Cmd) {
 				step = max(m.dashboardLayout().meterHeight-2, 1)
 			}
 			if step != 0 {
-				g := m.dashboardLayout()
-				limit := max(len(m.resetDetailLines(max(g.contentWidth-4, 1), paletteFor(m.theme)))-max(g.meterHeight-2, 1), 0)
-				m.resetScroll = min(max(m.resetScroll+step, 0), limit)
-				return m, nil
-			}
-		}
-		if m.meterView == viewThresholds {
-			step := 0
-			switch strings.ToLower(message.String()) {
-			case "up":
-				step = -1
-			case "down":
-				step = 1
-			case "pgup":
-				step = -max(m.dashboardLayout().meterHeight-2, 1)
-			case "pgdown":
-				step = max(m.dashboardLayout().meterHeight-2, 1)
-			}
-			if step != 0 {
-				m.scrollThresholds(step)
+				m.scrollQuotaPanel(step)
 				return m, nil
 			}
 		}
@@ -919,6 +900,9 @@ func (m Model) update(message tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case tea.MouseMsg:
+		if wheel, ok := message.(tea.MouseWheelMsg); ok && m.scrollDashboardWheel(wheel) {
+			return m, nil
+		}
 		if cmd, handled := m.sessionWebLinkClick(message); handled {
 			m.sessionWebLinkError = false
 			return m, cmd
@@ -987,42 +971,12 @@ func (m Model) update(message tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.viewHovered = false
-		if m.meterView == viewThresholds {
-			switch mouse.Button {
-			case tea.MouseWheelUp:
-				m.scrollThresholds(-3)
-				return m, nil
-			case tea.MouseWheelDown:
-				m.scrollThresholds(3)
-				return m, nil
-			}
-		}
 		if m.meterView == viewBenchmark && m.benchmarkScopeOpen {
 			if item, ok := m.benchmarkScopeItemAt(mouse.X, mouse.Y); ok {
 				m.hoveredButton = footerButtonNone
 				if mouse.Button == tea.MouseLeft && clicked {
 					m.toggleBenchmarkScopeItem(item)
 				}
-				return m, nil
-			}
-			switch mouse.Button {
-			case tea.MouseWheelUp:
-				m.moveBenchmarkScopeCursor(-1)
-				return m, nil
-			case tea.MouseWheelDown:
-				m.moveBenchmarkScopeCursor(1)
-				return m, nil
-			}
-		}
-		if m.meterView == viewBenchmark && m.benchmarkDetail != nil {
-			m.benchmarkRunHovered = false
-			m.benchmarkHoveredRun = ""
-			switch mouse.Button {
-			case tea.MouseWheelUp:
-				m.scrollBenchmarkDetail(-3)
-				return m, nil
-			case tea.MouseWheelDown:
-				m.scrollBenchmarkDetail(3)
 				return m, nil
 			}
 		}
@@ -1056,26 +1010,6 @@ func (m Model) update(message tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.monitorDismissHover = ""
-		if m.meterView == viewMonitor {
-			switch mouse.Button {
-			case tea.MouseWheelUp:
-				m.scrollMonitorRows(-1)
-				return m, nil
-			case tea.MouseWheelDown:
-				m.scrollMonitorRows(1)
-				return m, nil
-			}
-		}
-		if m.meterView == viewBenchmark {
-			switch mouse.Button {
-			case tea.MouseWheelUp:
-				m.scrollBenchmarkRows(3)
-				return m, nil
-			case tea.MouseWheelDown:
-				m.scrollBenchmarkRows(-3)
-				return m, nil
-			}
-		}
 		button := m.footerButtonAt(mouse.X, mouse.Y)
 		m.hoveredButton = button
 		if mouse.Button == tea.MouseLeft && clicked && button != footerButtonNone {
@@ -2083,10 +2017,12 @@ func (mode benchmarkRankMode) next() benchmarkRankMode {
 }
 
 func (m Model) benchmarkPageSize() int {
+	return max(m.benchmarkResultCapacity()-1, 1)
+}
+
+func (m Model) benchmarkResultCapacity() int {
 	layout := m.dashboardLayout()
-	geometry := layoutBenchmarkArea(layout.contentWidth, layout.meterHeight)
-	bodyHeight := max(geometry.tableHeight-3, 1)
-	return max(bodyHeight-3, 1)
+	return benchmarkResultCapacity(layoutBenchmarkArea(layout.contentWidth, layout.meterHeight).tableHeight)
 }
 
 func (m *Model) scrollBenchmarkPage(direction int) {
@@ -2094,8 +2030,13 @@ func (m *Model) scrollBenchmarkPage(direction int) {
 }
 
 func (m *Model) scrollBenchmarkRows(rows int) {
-	maximum := max(len(m.orderedBenchmarkResults())-m.benchmarkPageSize(), 0)
-	m.benchmarkScroll = min(max(m.benchmarkScroll+rows, 0), maximum)
+	total, capacity := len(m.orderedBenchmarkResults()), m.benchmarkResultCapacity()
+	if capacity == 0 || total <= capacity {
+		m.benchmarkScroll = 0
+		return
+	}
+	maximum := total - m.benchmarkPageSize()
+	m.benchmarkScroll = min(max(min(m.benchmarkScroll, maximum)+rows, 0), maximum)
 }
 
 func (m *Model) selectBenchmarkRun(direction int) {
@@ -2124,17 +2065,7 @@ func (m *Model) selectBenchmarkRun(direction int) {
 }
 
 func (m *Model) revealBenchmarkRun(index, total int) {
-	layout := m.dashboardLayout()
-	geometry := layoutBenchmarkArea(layout.contentWidth, layout.meterHeight)
-	bodyHeight := max(geometry.tableHeight-2, 1)
-	baseLines := 1
-	if bodyHeight > 1 {
-		baseLines++
-	}
-	if bodyHeight > 2 {
-		baseLines++
-	}
-	available := max(bodyHeight-baseLines, 0)
+	available := m.benchmarkResultCapacity()
 	start, end, banner := benchmarkVisibleResultRange(total, available, m.benchmarkScroll)
 	pageSize := available
 	if banner {

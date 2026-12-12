@@ -1327,7 +1327,8 @@ The other top-level views are:
   input, error and completed rows alone, including pending quota-profile reviews.
   A dismissed Check* row comes back when new activity or a new alert is observed.
   When the terminal cannot fit every root, use Page Up, Page Down, or the mouse
-  wheel to page through the rows.
+  wheel over the session list to page through the rows. Wheel over a detail pane
+  to scroll only that session's text instead.
 - **Benchmark** — runs the selected scope from the active Core, Extended, or
   conditional DigBench suite, or the active suite's complete catalog, against
   the selected or complete set of compatible model/reasoning-effort pairs.
@@ -2871,9 +2872,10 @@ All** when the whole group is selected. Core and Extended retain independent
 benchmark selections when you switch between them.
 
 The supported reasoning levels shown beside each model dim immediately when
-they fall outside the selected scope. Click a row, or use `Up`/`Down` and
-`Space`/`Enter`, then click **Done** or press `d`/`Esc` to return. Unsupported
-model/effort intersections are never counted or run.
+they fall outside the selected scope. Scroll inside the box with the mouse
+wheel or Page Up/Down. Click a checkbox, or select it with Up/Down and toggle
+it with Space/Enter. Click **Done** or press `d` to save; `Esc` cancels the
+edits. Unsupported model/effort intersections are never counted or run.
 
 Press `b` or click **Run Scope** to execute each selected benchmark against
 every selected compatible model/effort pair. The button is enabled whenever

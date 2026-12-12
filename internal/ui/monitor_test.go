@@ -532,7 +532,9 @@ func TestMonitorSessionPagesRespondToKeyboardAndMouse(t *testing.T) {
 	if model.monitorScroll != 0 {
 		t.Fatalf("Page Up monitor scroll = %d; want 0", model.monitorScroll)
 	}
-	updated, _ = model.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown})
+	g := model.monitorDashboardLayout()
+	a := model.monitorArea(g.contentWidth, g.meterHeight)
+	updated, _ = model.Update(tea.MouseWheelMsg{X: 5, Y: g.meterY + a.topHeight + a.gap, Button: tea.MouseWheelDown})
 	model = updated.(Model)
 	if model.monitorScroll != 1 {
 		t.Fatalf("mouse wheel monitor scroll = %d; want 1", model.monitorScroll)

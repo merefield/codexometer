@@ -272,5 +272,10 @@ func TestResetsResponsiveGeometryAndScroll(t *testing.T) {
 		if m.resetScroll == 0 {
 			t.Fatal("page down did not scroll")
 		}
+		before := m.resetScroll
+		u, _ = m.Update(tea.MouseWheelMsg{X: 4, Y: g.meterY + 1, Button: tea.MouseWheelUp})
+		if u.(Model).resetScroll >= before {
+			t.Fatal("wheel over resets did not scroll")
+		}
 	}
 }

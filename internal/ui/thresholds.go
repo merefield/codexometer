@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/merefield/codexometer/internal/codex"
@@ -62,18 +61,5 @@ func (m Model) thresholdDetailLines(width int, colors palette) []string {
 
 func (m Model) renderThresholds(width, height int, colors palette) string {
 	lines := m.thresholdDetailLines(max(width-4, 1), colors)
-	rows := max(height-2, 1)
-	start := min(m.thresholdScroll, max(len(lines)-rows, 0))
-	title := i18n.Text("THRESHOLDS")
-	if len(lines) > rows {
-		title += " // ↑↓ PgUp/PgDn"
-	}
-	body := strings.Join(lines[start:min(start+rows, len(lines))], "\n")
-	return lipgloss.NewStyle().MaxWidth(width).MaxHeight(height).Render(frameSized(width, rows, title, body, colors.primary, colors))
-}
-
-func (m *Model) scrollThresholds(delta int) {
-	g := m.dashboardLayout()
-	limit := max(len(m.thresholdDetailLines(max(g.contentWidth-4, 1), paletteFor(m.theme)))-max(g.meterHeight-2, 1), 0)
-	m.thresholdScroll = min(max(m.thresholdScroll+delta, 0), limit)
+	return renderScrollableQuotaPanel(width, height, i18n.Text("THRESHOLDS"), lines, m.thresholdScroll, colors)
 }

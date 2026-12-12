@@ -1370,10 +1370,29 @@ func TestBenchmarkPageKeysAndMouseWheelScrollResults(t *testing.T) {
 	if model.benchmarkScroll != 0 {
 		t.Fatalf("Page Down offset = %d, want 0", model.benchmarkScroll)
 	}
-	updated, _ = model.Update(tea.MouseWheelMsg{Button: tea.MouseWheelUp})
+	g := model.dashboardLayout()
+	top := layoutBenchmarkArea(g.contentWidth, g.meterHeight).topHeight
+	updated, _ = model.Update(tea.MouseWheelMsg{X: 5, Y: g.meterY + 1, Button: tea.MouseWheelUp})
+	model = updated.(Model)
+	if model.benchmarkScroll != 0 {
+		t.Fatal("wheel over controls scrolled the results table")
+	}
+	updated, _ = model.Update(tea.MouseWheelMsg{X: 5, Y: g.meterY + top + 1, Button: tea.MouseWheelUp})
 	model = updated.(Model)
 	if model.benchmarkScroll != 3 {
 		t.Fatalf("mouse-wheel offset = %d, want 3", model.benchmarkScroll)
+	}
+	model.benchmarkResults = model.benchmarkResults[:model.benchmarkResultCapacity()]
+	updated, _ = model.Update(tea.MouseWheelMsg{X: 5, Y: g.meterY + top + 1, Button: tea.MouseWheelUp})
+	if updated.(Model).benchmarkScroll != 0 {
+		t.Fatal("wheel moved a results table that no longer overflows")
+	}
+}
+
+func TestBenchmarkResultsWheelAtSingleVisibleRow(t *testing.T) {
+	start, end, banner := benchmarkVisibleResultRange(3, 1, 1)
+	if start != 1 || end != 2 || banner {
+		t.Fatalf("one-row result scroll = %d:%d banner=%v", start, end, banner)
 	}
 }
 

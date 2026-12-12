@@ -83,6 +83,7 @@ func (m *Model) stepBackMonitorContext() {
 type rowContextState struct {
 	mode   int
 	review string // empty: automatic; context or profile: explicitly selected pill
+	scroll monitorRowScroll
 }
 
 const (
@@ -274,10 +275,6 @@ func (m Model) renderExpandedContext(width, height int, s monitorSession, colors
 	if m.hasSessionProfile(s) {
 		return m.renderSessionProfile(width, height, s, colors)
 	}
-	lines := m.expandedContextLines(width, s)
-	if notice := m.quota.notices[s.id]; notice != "" {
-		lines = append(lines, strings.Split(ansi.Hardwrap(codex.SanitizeSessionContext(notice), max(width-4, 1), true), "\n")...)
-	}
 	buttons := m.expandedApprovalButtons(width, height, s)
 	n := 0
 	controls := ""
@@ -308,36 +305,19 @@ func (m Model) renderExpandedContext(width, height int, s monitorSession, colors
 		}
 	}
 	textRows, gap, _ := monitorContextBodyLayout(height, n)
-	if s.preview.Kind == codex.SessionContextReply && !s.preview.Streaming && len(lines) > textRows {
-		// Keep the reply readable in short rows. Full detail retains the task.
-		withoutTask := s
-		withoutTask.preview.CurrentTask, withoutTask.preview.LatestGuidance = "", ""
-		lines = m.expandedContextLines(width, withoutTask)
-	}
-	if composer && textRows <= 5 && len(lines) > 1 && s.preview.Kind == codex.SessionContextReply &&
-		(m.monitorCommands.open || m.suggestionsActive()) {
-		// The row title and telemetry already identify the session. Give
-		// the first text row to its reply when a compact slash popup opens.
-		lines = lines[1:]
-	}
-	if hasWorkingCommand(s.preview) {
-		lines = m.workingContextLines(s.preview, max(width-4, 1), max(textRows, 1), false)
-	}
-	if len(lines) > textRows {
-		lines = lines[:textRows]
-		if textRows > 0 {
-			lines[textRows-1] = ansi.Truncate(lines[textRows-1], max(width-5, 0), "") + "…"
-		}
-	}
+	scroll, scrolled := m.partialContextScroll(s)
+	lines := m.expandedContextText(width, textRows, s, composer, scrolled)
+	total := len(lines)
+	lines, start := contextWindow(lines, textRows, scroll, width-4)
 	for i := range lines {
 		lines[i] = colors.label().Bold(s.preview.AssistantProse() == "").Render(lines[i])
 	}
 	if s.preview.FileChanges != "" {
 		document := fileApprovalDocument(s.preview.FileChanges, max(width-4, 1))
-		offset := len(m.expandedContextLines(width, s)) - len(document)
+		offset := len(m.expandedContextLines(width, s)) - len(document) - start
 		for i, line := range document {
-			if i+offset < len(lines) {
-				if i+offset == len(lines)-1 && len(document)+offset > len(lines) {
+			if i+offset >= 0 && i+offset < len(lines) {
+				if i+offset == len(lines)-1 && start+len(lines) < total {
 					line.text = ansi.Truncate(line.text, max(width-5, 0), "") + "…"
 				}
 				lines[i+offset] = line.render(colors)
@@ -362,6 +342,27 @@ func (m Model) renderExpandedContext(width, height int, s monitorSession, colors
 	}
 	action := m.renderMonitorNavigationButtons(m.expandedContextNavigation(width, height, s), colors.header(), colors)
 	return frameSizedWithActions(width, max(height-2, 1), contextTitle(s.preview), action, m.renderMonitorCopy(width, s.id, colors), strings.Join(lines, "\n"), colors.primary, colors)
+}
+
+func (m Model) expandedContextText(width, textRows int, s monitorSession, composer, scrolled bool) []string {
+	if hasWorkingCommand(s.preview) {
+		return m.partialWorkingLines(s.preview, max(width-4, 1), textRows, false, scrolled)
+	}
+	lines := m.expandedContextLines(width, s)
+	if s.preview.Kind == codex.SessionContextReply && !s.preview.Streaming && len(lines) > textRows {
+		// Keep the reply readable in short rows. Full detail retains the task.
+		withoutTask := s
+		withoutTask.preview.CurrentTask, withoutTask.preview.LatestGuidance = "", ""
+		lines = m.expandedContextLines(width, withoutTask)
+	}
+	if notice := m.quota.notices[s.id]; notice != "" {
+		lines = append(lines, strings.Split(ansi.Hardwrap(codex.SanitizeSessionContext(notice), max(width-4, 1), true), "\n")...)
+	}
+	if composer && textRows <= 5 && len(lines) > 1 && s.preview.Kind == codex.SessionContextReply &&
+		(m.monitorCommands.open || m.suggestionsActive()) {
+		lines = lines[1:] // Give the first row to the reply under the popup.
+	}
+	return lines
 }
 
 // Keep the queue's geometry aligned with the controls already rendered in a row.
