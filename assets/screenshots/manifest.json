@@ -1,5 +1,5 @@
 {
-  "version": "0.37.3",
+  "version": "0.37.4",
   "synthetic": true,
   "sources": {
     "internal/ui/documentation_screenshots_test.go": "c4cdff76426dc75265f2d4b3354a28c7da39354bd91ee376dd7b28d749ca4d4f",
@@ -14,56 +14,56 @@
       "caption": "Session detail: synthetic commentary, the exact command to review, and explicit approval controls.",
       "columns": 136,
       "rows": 35,
-      "frameSHA256": "5f2ee5a1f6b386a302ae1bbf1df8d59db67a9167363c1c3f7a98c74f6750960c",
-      "pngSHA256": "116b53bb17ffa71e8ecf5a76aecb48ac5dc034805ed09ff2ab93349c848b6452"
+      "frameSHA256": "ae9a5ff90fcb16bcca66f615572d5340375771a2d634ac0c9d478e4b082eb98b",
+      "pngSHA256": "2f32de6bc63f781585c68450a97f97551d45dfb1022fdbc3dcebc751f5e1afe6"
     },
     {
       "file": "benchmark.png",
       "caption": "Benchmark: illustrative results only, not measured model performance or price comparisons.",
       "columns": 136,
       "rows": 27,
-      "frameSHA256": "1f2bc212eef0583e885e8b90e463aa67f2f8dec7bad477cee675173ff93815e9",
-      "pngSHA256": "732cb807401bd97d0d1c0dc9be668662ab12a6ed3640995b101b5d33e1a9b12e"
+      "frameSHA256": "481f590b01b3c479572b3b9dea900d4af9570115b8bb05a70b2d915099821edb",
+      "pngSHA256": "b5373ba055f65d3b8ce0b49e98199fdd6e316f0968c19016e53c7eac8de1c8d7"
     },
     {
       "file": "pace.png",
       "caption": "Quota Pace: synthetic consumption plotted against time elapsed.",
       "columns": 136,
       "rows": 32,
-      "frameSHA256": "35dace8aab127796f94d3e11440723ce030f205a7d579beda136076bf11b1333",
-      "pngSHA256": "8beb4767948604a9a94da74dc001f41c8156a9f3a14254433fbd67d6dc4d5d3b"
+      "frameSHA256": "c1cdeab29405180b5dc188f4431393177d13debd6f3ee72c90b9ca9ff2e5a7ce",
+      "pngSHA256": "64251fa3466aab151a8ab49390643a6c6b765b98b2624e294c456b05faee01d3"
     },
     {
       "file": "quota.png",
       "caption": "Quota Bars: synthetic short-term and weekly allowances, with directly comparable reset-cycle gauges.",
       "columns": 136,
       "rows": 32,
-      "frameSHA256": "a169047058820c4f0d80b5273568c62db498a9f500b76f75fa6c3b3583b83e24",
-      "pngSHA256": "58a2bb09298877b9a62e1b5db246c04fcd6d88834090c6209de286cc25365698"
+      "frameSHA256": "840775f43da116dde375ba5ebdf0a608cd4c3e45f89693acfa2f0bab834d8a48",
+      "pngSHA256": "75c9b65176162fbcce711fc74ddedbaca2989062ff3fac5db782310bfd703034"
     },
     {
       "file": "scheduler.png",
       "caption": "Schedule a synthetic follow-up without leaving session detail; no job is submitted.",
       "columns": 136,
       "rows": 33,
-      "frameSHA256": "0e929cf6cd9a61e55f10ace22ff3185b6689981d62e98148730c95da572bf054",
-      "pngSHA256": "86ee1aab739f2e5ae2e3d6249a2c30a1396e874f1fd748acf2b8197b5b636113"
+      "frameSHA256": "b577903bdbd0e2a9e3079a520307c51d3be336ce3844a744ec323937ab9a738c",
+      "pngSHA256": "eb058897a713239d794fafbb740da0d906d937fe7973447d5edbf77377e6d576"
     },
     {
       "file": "sessions.png",
       "caption": "Sessions command centre: three synthetic sessions, live activity and an approval awaiting review.",
       "columns": 136,
       "rows": 45,
-      "frameSHA256": "ed5686a7fda7aa44aaecee5e1ac30a570101ec4341a462ecad08e086fb14d1f0",
-      "pngSHA256": "dd5f5c41e9e3b41f3c315f19689fcab3a633f1f5b85d559de44a8f273f16bf20"
+      "frameSHA256": "760cbf5886bf52847c94e66395a35c083965b84f688194eabfb76b1668f751a2",
+      "pngSHA256": "d609124f688080cf1d177e33168210d8baf014f8920a0086cf49e19fb52c2919"
     },
     {
       "file": "usage.png",
       "caption": "Usage Daily: a year of synthetic account history, with brighter cells indicating more activity.",
       "columns": 136,
       "rows": 26,
-      "frameSHA256": "1439fc67aad07051663d28b969cf8dd7fc7f1972f259fb72a5e56239845b1eff",
-      "pngSHA256": "625b248ff373aedcee49da8138da8064141680f9e64921074b57d945c4f6d4cd"
+      "frameSHA256": "235aa34b5d3bf970bb31e876d71f77f4bdc87dd37bc9b3f5baa26aac585c28cc",
+      "pngSHA256": "a406f70161a0da256a289476122764264954012da8e68eb3f7ab63fa9736eb75"
     }
   ]
 }
