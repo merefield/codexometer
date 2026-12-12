@@ -22,24 +22,24 @@
       "caption": "Benchmark: illustrative results only, not measured model performance or price comparisons.",
       "columns": 136,
       "rows": 27,
-      "frameSHA256": "0c838cd6577015db5da061fcd48b1289f3d89c3ed4749140c2de20725a1c6f79",
-      "pngSHA256": "8d9d8b3f5eec101c18fed019a35d084d76be8bdc0bd737cdb66577e516c1fede"
+      "frameSHA256": "1f2bc212eef0583e885e8b90e463aa67f2f8dec7bad477cee675173ff93815e9",
+      "pngSHA256": "732cb807401bd97d0d1c0dc9be668662ab12a6ed3640995b101b5d33e1a9b12e"
     },
     {
       "file": "pace.png",
       "caption": "Quota Pace: synthetic consumption plotted against time elapsed.",
       "columns": 136,
       "rows": 32,
-      "frameSHA256": "2f582b6165cb15d018c809d6db92e45ff1e19b8ba9af47a4fc313474caa07b02",
-      "pngSHA256": "5d21e1610158ea84578e31e0ecc5dcf0b3316ae9360205d893aea090a83080a4"
+      "frameSHA256": "35dace8aab127796f94d3e11440723ce030f205a7d579beda136076bf11b1333",
+      "pngSHA256": "8beb4767948604a9a94da74dc001f41c8156a9f3a14254433fbd67d6dc4d5d3b"
     },
     {
       "file": "quota.png",
       "caption": "Quota Bars: synthetic short-term and weekly allowances, with directly comparable reset-cycle gauges.",
       "columns": 136,
       "rows": 32,
-      "frameSHA256": "e5249be81e4f864167d90664114704286a7c52e0c40dc6677d7ad6b3755b2a68",
-      "pngSHA256": "85109720a38b450dde88e67af895fdbda1084ea7ec4ccf2dcf55c3b7c4ad910a"
+      "frameSHA256": "a169047058820c4f0d80b5273568c62db498a9f500b76f75fa6c3b3583b83e24",
+      "pngSHA256": "58a2bb09298877b9a62e1b5db246c04fcd6d88834090c6209de286cc25365698"
     },
     {
       "file": "scheduler.png",
