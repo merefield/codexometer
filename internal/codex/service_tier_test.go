@@ -51,11 +51,12 @@ func TestRequestedTierPremium(t *testing.T) {
 
 func TestMaintainedTierMultipliersMatchPublishedRates(t *testing.T) {
 	// Reviewed against the Standard, Fast, Flex and Ultrafast tables on
-	// https://developers.openai.com/api/docs/pricing, 2026-11-17.
+	// https://developers.openai.com/api/docs/pricing, 2026-12-12.
 	for _, test := range []struct {
 		model                 string
 		fast, flex, ultrafast float64
 	}{
+		{"gpt-6.3-astra", 2, 0, 0},
 		{"gpt-6.2-astra", 2, 0, 3},
 		{"gpt-6.2-sol", 2, 0, 3},
 		{"gpt-6-astra", 2, 0.5, 6},
@@ -73,7 +74,7 @@ func TestMaintainedTierMultipliersMatchPublishedRates(t *testing.T) {
 		{"gpt-5.2", 2, 0.5, 0},
 	} {
 		for tier, want := range map[string]float64{"standard": 1, "fast": test.fast, "priority": test.fast, "flex": test.flex, "ultrafast": test.ultrafast} {
-			got, known := requestedTierMultiplier(test.model, tier, time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC))
+			got, known := requestedTierMultiplier(test.model, tier, time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC))
 			// Zero denotes a deliberately unmaintained combination, not free usage.
 			if known != (want > 0) || known && got != want {
 				t.Errorf("%s %s = %g, known %v; want %g", test.model, tier, got, known, want)

@@ -748,25 +748,17 @@ or applies today's `/fast` setting retroactively.
   combination is unpriced and interrupts clean learning rather than silently
   applying an invented multiplier. Benchmark comparisons continue to use Standard rates.
 
-Tier pricing was reviewed on **27 October 2026**: **GPT-6.1 (Sol, Terra), GPT-6 (Astra, Sol, Luna) and GPT-5.6
-(Sol, Terra, Luna)** use **2× applicable standard API prices** for `fast` / the
-legacy `priority` alias. Astra and GPT-6.1 Sol **Ultrafast** use **6×** applicable standard API prices;
-GPT-6.1 Terra has no maintained Ultrafast rate.
-**Flex** uses **½×** on the maintained GPT-6.1/GPT-6/GPT-5.6 models, GPT-5.2 and GPT-5.5.
-GPT-5.2 fallback pricing and published short-context Fast rates for GPT-5.2,
-GPT-5.3 Codex, GPT-5.4/Mini and GPT-5.5 are also maintained; GPT-5.5 Fast is 2.5×.
-Other explicit model/tier combinations and unpublished long-context Fast rates
-remain unavailable. Adjustments follow per-response long-context and cache
-calculations; reasoning output is not counted twice. See the official
-[API pricing table](https://developers.openai.com/api/docs/pricing),
+See the [maintained pricing table](#interpreting-token-and-api-equivalent-figures)
+for model-specific Fast, Ultrafast and Flex rates. Adjustments follow
+per-response long-context and cache calculations; reasoning output is not
+counted twice. For what speeds are available, see the
 [Codex speed guidance](https://learn.chatgpt.com/docs/agent-configuration/speed),
 and [API Fast-mode guide](https://developers.openai.com/api/docs/guides/fast-mode).
-The footer's standard-price retrieval date remains separate from this tier review.
 
 **This is still an estimate, not a bill.** A requested Fast response can be served
 at standard tier, and the observed interfaces cannot confirm that downgrade.
-Codex's **2.5× subscription credit multiplier** is deliberately **not** used as
-an API-dollar multiplier. Even with the Fast premium included, 100% can therefore
+ChatGPT's **plan-specific quota and credit rates** are not API-dollar
+multipliers. Even with the Fast premium included, 100% can therefore
 have a different equivalent value than a standard-only workload. Samples blend
 the observed workload; changing model/tier mixtures can move the estimate while
 new evidence accumulates. Future improvement: consume the actual response
@@ -889,7 +881,7 @@ hidden from Sessions; hiding presentation does not exclude their aggregate
 subscription impact from Quota views.
 The embedded rates come from the
 [official OpenAI API pricing page](https://developers.openai.com/api/docs/pricing)
-and were last reviewed on **2026-11-17**.
+and were last reviewed on **2026-12-12**.
 Every Quota presentation repeats that retrieval date and a terminal hyperlink
 to the source in its footer when the terminal is wide enough, matching the
 Benchmark view and making stale compiled pricing conspicuous wherever a priced
@@ -2065,6 +2057,11 @@ usage and does not change token totals, quota learning or API-EQ calculations.
 | `/skills`, `/apps`, `/mcp`, `/hooks`, `/experimental` | **Browse-only** live inventories and supplied help, including MCP tool descriptions. Invoke/configure these through Codex. |
 | `/help` | Available command families. Unsupported or empty catalogues are omitted. |
 
+The model picker follows Codex's live catalogue, not the pricing table. For
+example, GPT-6.3 Astra appears when your account and workspace have access and
+your ChatGPT-authenticated Codex CLI is
+[0.177.1 or newer](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex).
+
 **Native Auto-review:** choose **Approve for me** in `/permissions` to use
 workspace permissions with Codex's native reviewer, or **Ask for approval**
 to use workspace permissions with human review. Like the Codex CLI, the picker
@@ -3091,7 +3088,7 @@ release was built. Codexometer does not inherit or guess such a price. Pricing
 can change after a binary is released; consult the
 [official OpenAI API pricing page](https://developers.openai.com/api/docs/pricing)
 for current values. The compiled table was last updated from
-that page on **2026-11-17**; every pricing-bearing Quota or Benchmark footer
+that page on **2026-12-12**; every pricing-bearing Quota or Benchmark footer
 displays both the retrieval date and a terminal hyperlink to the source when
 space permits, so stale embedded pricing is visible while interpreting results.
 The maintained table uses these standard USD rates per million tokens. All
@@ -3099,6 +3096,7 @@ entries were checked against the official pricing page on the date above.
 
 | Model | Input | Cached input | Cache writes (30 minutes) | Output |
 | --- | ---: | ---: | ---: | ---: |
+| [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) | $8.00 | $0.40 | $10.00 | $40.00 |
 | [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | $8.00 | $0.40 | $10.00 | $40.00 |
 | [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) | $2.00 | $0.10 | $2.50 | $10.00 |
 | GPT-6 Astra | $10.00 | $1.00 | $12.50 | $50.00 |
@@ -3106,7 +3104,7 @@ entries were checked against the official pricing page on the date above.
 | [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | $1.00 | $0.05 | $1.25 | $5.00 |
 | [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) | $2.00 | $0.20 | $2.50 | $10.00 |
 | [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) | $0.10 | $0.01 | $0.125 | $0.50 |
-| GPT-5.6 Sol | $4.00 | $0.40 | $5.00 | $20.00 |
+| [GPT-5.6 Sol](https://developers.openai.com/api/docs/models/gpt-5.6-sol) | $5.00 | $0.50 | $6.25 | $30.00 |
 | GPT-5.6 Terra | $2.00 | $0.20 | $2.50 | $12.00 |
 | GPT-5.6 Luna | $0.20 | $0.02 | $0.25 | $1.20 |
 | GPT-5.5 | $5.00 | $0.50 | Not published | $30.00 |
@@ -3115,14 +3113,16 @@ entries were checked against the official pricing page on the date above.
 | GPT-5.3 Codex | $1.75 | $0.175 | Not published | $14.00 |
 | GPT-5.2 | $1.75 | $0.175 | Not published | $14.00 |
 
-For GPT-6.2, GPT-6.1, GPT-6, GPT-5.6, GPT-5.5 and GPT-5.4 (not Mini), above 272,000
+For GPT-6.3 Astra, GPT-6.2, GPT-6.1, GPT-6, GPT-5.6, GPT-5.5 and GPT-5.4 (not Mini), above 272,000
 input tokens per response, input and cache rates double and output rates
 multiply by 1.5 for the entire response. Models without maintained long-context
 rates remain unpriced above that threshold. Requested Fast/priority pricing
 doubles the applicable rates in live estimates, except GPT-5.5's 2.5× rate;
-long-context Fast pricing for GPT-5.4 and GPT-5.5 remains unpriced. Published
-Flex rates are half Standard; GPT-6.2 has no maintained Flex price. Ultrafast is
-6× Standard for GPT-6 Astra and GPT-6.1 Sol. For GPT-6.2 Astra and Sol, it is
+long-context Fast pricing for GPT-5.4 and GPT-5.5 remains unpriced. Maintained
+Flex rates are half Standard for GPT-6, GPT-6.1, GPT-5.6, GPT-5.2 and GPT-5.5.
+GPT-6.3 Astra and the GPT-6.2 models don't support Flex; their Batch rates are
+not substitutes. GPT-6.3 Astra doesn't support Ultrafast. Ultrafast is 6×
+Standard for GPT-6 Astra and GPT-6.1 Sol. For GPT-6.2 Astra and Sol, it is
 3× through 28 February 2027, then 6× from 1 March 2027 (Pacific time).
 Codexometer uses each response's timestamp for this promotion; GPT-6.2
 Ultrafast responses without a timestamp remain unpriced. GPT-6.1 Terra has no
@@ -3132,9 +3132,12 @@ continues to use standard pricing.
 
 Cache-write estimates use the published 30-minute rates. The observed token
 breakdown does not identify retention duration; 12-hour cache writes cost more
-and are not separately accounted for. Existing model prices are unchanged by
-this update; GPT-5.6 Sol's promotional pricing is currently advertised through
-30 November 2026.
+and are not separately accounted for. API EQ uses the embedded price snapshot,
+so older usage observed in local logs may be valued at a newer rate. This
+includes GPT-5.6 Sol, whose previous promotional rates are no longer in the
+current OpenAI pricing table.
+The estimate does not apply Batch rates or discounted background completion
+windows.
 
 The figures are useful for comparing these particular observed trials, but
 they have important limitations:

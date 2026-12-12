@@ -41,10 +41,10 @@ func TestEnglishPresentationSnapshot(t *testing.T) {
 	// and responsive summary filters and Sessions finder button. Refresh no longer occupies
 	// the Sessions footer. Every theme, view and size remains covered.
 	// Pie labels usage and the reset ring without a horizontal reset bar.
-	// The displayed pricing review date is now 2026-11-17.
+	// The displayed pricing review date is now 2026-12-12.
 	// Sessions header buttons share one width; Close All takes two lines.
 	// Sessions border navigation uses the primary theme colour at rest.
-	const want = "c7bd1cbf3b9c4ccdfe94c92e8210d469f88fe1b0fe22116cad0a70e4ca105a13"
+	const want = "5e94b7c1282202dcedee2e961977a3426c6246ae88ba79d05667849d3c8b441a"
 	if got != want {
 		t.Fatalf("English presentation changed: got %s, want %s", got, want)
 	}

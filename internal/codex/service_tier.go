@@ -9,7 +9,7 @@ import (
 
 // FastAPIPricingRetrievedOn is separate from the standard-price review date.
 // Source: https://developers.openai.com/api/docs/pricing (Fast, Flex and Ultrafast).
-const FastAPIPricingRetrievedOn = "2026-11-17"
+const FastAPIPricingRetrievedOn = "2026-12-12"
 
 const autoReviewModel = "codex-auto-review"
 
@@ -59,7 +59,7 @@ func requestedTierMultiplier(model, tier string, at time.Time) (float64, bool) {
 		return 1, true
 	case "fast", "priority":
 		switch name {
-		case "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.3-codex":
+		case "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna", "gpt-5.2", "gpt-5.4", "gpt-5.4-mini", "gpt-5.3-codex":
 			return 2, true
 		case "gpt-5.5":
 			return 2.5, true
