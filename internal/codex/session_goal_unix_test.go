@@ -109,17 +109,22 @@ func TestScheduledGoalUsesReviewedNativeGoalAndAccount(t *testing.T) {
 		}
 		daemonContextEvent(p.contexts, method, nil, json.RawMessage(body), time.Now())
 	}
-	emit("turn/started", `{"threadId":"one","turn":{"id":"api-capped"}}`)
-	emit("error", `{"threadId":"one","turnId":"api-capped","willRetry":false,"error":{"message":"API project spend limit reached","codexErrorInfo":"projectSpendLimitExceeded"}}`)
-	if err := p.ResumeScheduledGoal(ctx, "one", account, target); !errors.Is(err, ErrScheduledGoalNotReady) {
-		t.Fatal("subscription quota must not release a known API spend cap", err)
-	}
-	stopped, err := p.SessionCommands(ctx, "one", ScheduleGoalResumePath)
-	if err != nil || len(stopped.Choices) != 1 {
-		t.Fatal("could not obtain the stopped goal review", stopped, err)
-	}
-	if _, err := p.PrepareGoalResume(ctx, "one", account, stopped.Revision, stopped.Choices[0].ID); err == nil || !strings.Contains(err.Error(), "API spend cap") {
-		t.Fatal("accepted arming a goal stopped by a known API spend cap", err)
+	for _, tc := range []struct{ code, guidance string }{
+		{"projectSpendLimitExceeded", "API spend cap"},
+		{"gatewaySpendLimitExceeded", "resolve the gateway limit before resuming manually"},
+	} {
+		emit("turn/started", fmt.Sprintf(`{"threadId":"one","turn":{"id":%q}}`, tc.code))
+		emit("error", fmt.Sprintf(`{"threadId":"one","turnId":%q,"willRetry":false,"error":{"message":"Spend limit reached","codexErrorInfo":%q}}`, tc.code, tc.code))
+		if err := p.ResumeScheduledGoal(ctx, "one", account, target); !errors.Is(err, ErrScheduledGoalNotReady) {
+			t.Fatal("subscription quota must not release a known spend cap", tc.code, err)
+		}
+		stopped, err := p.SessionCommands(ctx, "one", ScheduleGoalResumePath)
+		if err != nil || len(stopped.Choices) != 1 {
+			t.Fatal("could not obtain the stopped goal review", stopped, err)
+		}
+		if _, err := p.PrepareGoalResume(ctx, "one", account, stopped.Revision, stopped.Choices[0].ID); err == nil || !strings.Contains(err.Error(), tc.guidance) {
+			t.Fatal("arming a spend-capped goal did not explain what needs to change", tc.code, err)
+		}
 	}
 	// A subsequent ordinary quota stop must not inherit the old cap.
 	emit("turn/started", `{"threadId":"one","turn":{"id":"quota-limited"}}`)

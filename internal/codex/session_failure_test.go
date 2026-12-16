@@ -154,10 +154,12 @@ func TestSessionFailureScopedAPISpendCaps(t *testing.T) {
 		{"apiKeySpendLimitExceeded", "api_key_spend_limit_exceeded", "API KEY SPEND CAP"},
 		{"projectSpendLimitExceeded", "project_spend_limit_exceeded", "PROJECT SPEND CAP"},
 		{"organizationSpendLimitExceeded", "organization_spend_limit_exceeded", "ORG SPEND CAP"},
+		{"gatewaySpendLimitExceeded", "gateway_spend_limit_exceeded", "GATEWAY SPEND CAP"},
 	} {
 		t.Run(tc.live, func(t *testing.T) {
 			const message = "Provider declined this request"
-			failure := map[string]string{"message": message, "codexErrorInfo": tc.live}
+			const formatted = "\x1b[31m" + message + "\x1b[0m"
+			failure := map[string]string{"message": formatted, "codexErrorInfo": tc.live}
 			for method, event := range map[string]map[string]any{
 				"error":          {"threadId": "s", "turnId": "one", "willRetry": false, "error": failure},
 				"turn/completed": {"threadId": "s", "turn": map[string]any{"id": "one", "status": "failed", "error": failure}},
@@ -169,7 +171,7 @@ func TestSessionFailureScopedAPISpendCaps(t *testing.T) {
 					t.Fatalf("%s: wrong failure: %+v", method, c)
 				}
 			}
-			local := contextRecord(t, "event_msg", map[string]string{"type": "error", "codex_error_info": tc.rollout, "message": message})
+			local := contextRecord(t, "event_msg", map[string]string{"type": "error", "codex_error_info": tc.rollout, "message": formatted})
 			if c, ok := rolloutContextRecord(local, &rolloutCursor{}); !ok || c.Kind != SessionContextFailure || SessionFailureLabel(c) != tc.label || c.Text != message {
 				t.Fatalf("local rollout: wrong failure: %+v", c)
 			}

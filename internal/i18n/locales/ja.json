@@ -96,6 +96,7 @@
   "DEFAULT REVIEW // HUMAN": "既定のレビュー // 手動",
   "DEFAULT REVIEW // AUTO": "既定のレビュー // 自動",
   "API KEY SPEND CAP": "API キーの支出上限",
+  "GATEWAY SPEND CAP": "ゲートウェイの支出上限",
   "PROJECT SPEND CAP": "プロジェクトの支出上限",
   "ORG SPEND CAP": "組織の支出上限",
   "HOOK DENIED": "フックにより拒否",

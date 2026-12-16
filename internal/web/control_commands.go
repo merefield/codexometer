@@ -60,7 +60,7 @@ func (c *control) handleCommands(w http.ResponseWriter, r *http.Request, body ac
 			if goals, ok := c.commands.(codex.ScheduledGoalClient); ok {
 				err = c.schedules.ArmGoalResume(ctx, goals, c.scheduleSnapshot(), time.Now(), body.Session, q.Revision, q.Choice)
 			}
-			if err == schedule.ErrGoalSlotOccupied || err == schedule.ErrGoalQuotaUnavailable {
+			if err == schedule.ErrGoalSlotOccupied || err == schedule.ErrGoalQuotaUnavailable || err == codex.ErrScheduledGoalGatewaySpendCap {
 				http.Error(w, err.Error(), 409)
 				return
 			}

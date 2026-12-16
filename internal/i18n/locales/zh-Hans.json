@@ -96,6 +96,7 @@
   "DEFAULT REVIEW // HUMAN": "默认审核 // 人工",
   "DEFAULT REVIEW // AUTO": "默认审核 // 自动",
   "API KEY SPEND CAP": "API 密钥支出上限",
+  "GATEWAY SPEND CAP": "网关支出上限",
   "PROJECT SPEND CAP": "项目支出上限",
   "ORG SPEND CAP": "组织支出上限",
   "HOOK DENIED": "钩子已拒绝",

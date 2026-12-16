@@ -44,7 +44,7 @@ func (p *daemonStatusProvider) goalStopObservationLocked(id string) goalStopObse
 
 var errGoalAPISpendCap = errors.New("API spend cap observed; resolve the provider limit before resuming manually")
 
-// Codex reports usageLimited for both subscription quota and API billing caps.
+// Codex reports usageLimited for both subscription quota and spend caps.
 // After reconnect, obtain the latest turn without loading its transcript.
 func (p *daemonStatusProvider) verifyGoalQuotaStop(ctx context.Context, conn *websocket.Conn, id string) (func() bool, error) {
 	p.mu.Lock()
@@ -68,6 +68,9 @@ func (p *daemonStatusProvider) verifyGoalQuotaStop(ctx context.Context, conn *we
 			return nil, ErrScheduledGoalNotReady
 		}
 		code = normalizedFailureCode(sessionFailureContext(SessionContext{}, turn.Error).FailureCode)
+	}
+	if code == gatewaySpendLimitCode {
+		return nil, ErrScheduledGoalGatewaySpendCap
 	}
 	if apiSpendCapLabel(code) != "" {
 		return nil, errGoalAPISpendCap

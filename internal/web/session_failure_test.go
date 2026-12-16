@@ -20,6 +20,7 @@ func TestSessionFailurePresentation(t *testing.T) {
 	for code, want := range map[string]string{
 		"modelNotFound": "MODEL UNAVAILABLE", "policyCapacityUnavailable": "CAPACITY RESTRICTED", "inferenceHookDenied": "HOOK DENIED",
 		"apiKeySpendLimitExceeded": "API KEY SPEND CAP", "projectSpendLimitExceeded": "PROJECT SPEND CAP", "organizationSpendLimitExceeded": "ORG SPEND CAP",
+		"gatewaySpendLimitExceeded": "GATEWAY SPEND CAP",
 	} {
 		row.Context.FailureCode = code
 		if sessionStatus(row) != want || contextKind(row.Context.Kind) != "TURN ERROR" {
@@ -29,7 +30,7 @@ func TestSessionFailurePresentation(t *testing.T) {
 }
 
 func TestSessionFailureKeepsRecoveryActions(t *testing.T) {
-	for _, code := range []string{"serverOverloaded", "modelNotFound", "policyCapacityUnavailable", "httpConnectionFailed", "inferenceHookDenied", "projectSpendLimitExceeded"} {
+	for _, code := range []string{"serverOverloaded", "modelNotFound", "policyCapacityUnavailable", "httpConnectionFailed", "inferenceHookDenied", "projectSpendLimitExceeded", "gatewaySpendLimitExceeded"} {
 		t.Run(code, func(t *testing.T) {
 			s, f, token := controlServer(t)
 			s.store.contexts["parent"] = codex.SessionContext{Kind: codex.SessionContextFailure, ThreadID: "parent", FailureCode: code, Text: "Failure explanation"}

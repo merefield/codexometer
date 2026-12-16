@@ -758,7 +758,7 @@ func (m Model) updateMonitorCommands(msg tea.Msg) (Model, tea.Cmd, bool) {
 						m.restoreCommandDraft()
 						p.restore = nil
 					}
-				} else if r.err == schedule.ErrGoalSlotOccupied || r.err == schedule.ErrGoalQuotaUnavailable {
+				} else if r.err == schedule.ErrGoalSlotOccupied || r.err == schedule.ErrGoalQuotaUnavailable || r.err == codex.ErrScheduledGoalGatewaySpendCap {
 					p.notice = r.err.Error()
 				} else {
 					p.notice = "Command unavailable or unconfirmed. Check Codex before retrying."
