@@ -4,6 +4,7 @@ package codex
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -11,12 +12,14 @@ func TestScheduledGoalStopEvidenceAfterReconnect(t *testing.T) {
 	for _, tc := range []struct {
 		name, status, code string
 		resume             bool
+		guidance           string
 	}{
-		{"API spend cap", "failed", "projectSpendLimitExceeded", false},
-		{"unknown error", "failed", "", false},
-		{"latest turn succeeded", "completed", "", false},
-		{"no history method", "", "", false},
-		{"subscription quota", "failed", "usageLimitExceeded", true},
+		{"API spend cap", "failed", "projectSpendLimitExceeded", false, "resolve the provider limit before resuming manually"},
+		{"gateway spend cap", "failed", "gatewaySpendLimitExceeded", false, "resolve the gateway limit before resuming manually"},
+		{"unknown error", "failed", "", false, ""},
+		{"latest turn succeeded", "completed", "", false, ""},
+		{"no history method", "", "", false, ""},
+		{"subscription quota", "failed", "usageLimitExceeded", true, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p, f := goalFixture(t)
@@ -44,8 +47,12 @@ func TestScheduledGoalStopEvidenceAfterReconnect(t *testing.T) {
 			if err != nil || len(menu.Choices) != 1 {
 				t.Fatal(menu, err)
 			}
-			if _, err := p.PrepareGoalResume(ctx, "one", account, menu.Revision, menu.Choices[0].ID); (err == nil) != tc.resume {
+			_, err = p.PrepareGoalResume(ctx, "one", account, menu.Revision, menu.Choices[0].ID)
+			if (err == nil) != tc.resume {
 				t.Fatal("arming disagreed with verified stop reason", err)
+			}
+			if tc.guidance != "" && !strings.Contains(err.Error(), tc.guidance) {
+				t.Fatal("missing actionable guidance for the spend cap", err)
 			}
 			err = p.ResumeScheduledGoal(ctx, "one", account, target)
 			f.mu.Lock()

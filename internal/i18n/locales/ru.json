@@ -96,6 +96,7 @@
   "DEFAULT REVIEW // HUMAN": "ПРОВЕРКА ПО УМОЛЧАНИЮ // ЧЕЛОВЕК",
   "DEFAULT REVIEW // AUTO": "ПРОВЕРКА ПО УМОЛЧАНИЮ // АВТО",
   "API KEY SPEND CAP": "ЛИМИТ РАСХОДОВ КЛЮЧА API",
+  "GATEWAY SPEND CAP": "ЛИМИТ РАСХОДОВ ШЛЮЗА",
   "PROJECT SPEND CAP": "ЛИМИТ РАСХОДОВ ПРОЕКТА",
   "ORG SPEND CAP": "ЛИМИТ РАСХОДОВ ОРГ.",
   "HOOK DENIED": "ОТКАЗ ХУКА",

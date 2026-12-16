@@ -5,6 +5,8 @@ import (
 	"strings"
 )
 
+const gatewaySpendLimitCode = "gatewayspendlimitexceeded"
+
 // Failure labels are shared by both interfaces; backend messages remain bounded,
 // sanitised observations, never commands or permission to retry a write.
 func SessionFailureLabel(c SessionContext) string {
@@ -33,6 +35,8 @@ func apiSpendCapLabel(normalizedCode string) string {
 		return "PROJECT SPEND CAP"
 	case "organizationspendlimitexceeded":
 		return "ORG SPEND CAP"
+	case gatewaySpendLimitCode:
+		return "GATEWAY SPEND CAP"
 	}
 	return ""
 }

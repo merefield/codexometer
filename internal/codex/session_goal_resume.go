@@ -32,6 +32,10 @@ var (
 	ErrScheduledGoalNotReady = errors.New("scheduled goal is not ready")
 )
 
+// ErrScheduledGoalGatewaySpendCap is safe to display when arming is refused.
+// It is not used to dispatch or retry an already scheduled resume.
+var ErrScheduledGoalGatewaySpendCap = errors.New("gateway spend cap observed; resolve the gateway limit before resuming manually")
+
 func (t GoalResumeTarget) Matches(g *SessionGoal) bool {
 	if g == nil || t.Fingerprint == "" {
 		return false

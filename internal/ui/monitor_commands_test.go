@@ -49,6 +49,16 @@ func commandTestModel(t *testing.T) (Model, *commandTestClient) {
 	return n.(Model), f
 }
 
+func TestMonitorScheduledGoalShowsGatewaySpendCapGuidance(t *testing.T) {
+	m, f := commandTestModel(t)
+	p := m.monitorCommands
+	next, _ := m.Update(monitorCommandsResult{session: p.session, path: codex.ScheduleGoalResumePath,
+		request: p.request, applied: true, err: codex.ErrScheduledGoalGatewaySpendCap})
+	if notice := next.(Model).monitorCommands.notice; !strings.Contains(notice, "resolve the gateway limit before resuming manually") || f.calls != 0 {
+		t.Fatalf("gateway preflight rejection lost its guidance: %q", notice)
+	}
+}
+
 func TestMonitorCommandsApplyReversibleChoicesWithoutExtraConfirmation(t *testing.T) {
 	for _, noConfirm := range []bool{false, true} {
 		for _, reversible := range []bool{false, true} {
