@@ -149,9 +149,11 @@ sha256_file() {
 check_update_target() {
   [ -n "${CODEXOMETER_UPDATE_SHA256:-}" ] || return 0
   if [ ! -f "$target" ] || [ -L "$target" ] || [ "$(sha256_file "$target")" != "$CODEXOMETER_UPDATE_SHA256" ]; then
-    fail "installation changed while updating; check $target before retrying"
+    return 1
   fi
 }
+
+target_changed_message="installation changed while updating; check $target before retrying"
 
 printf 'Downloading Codexometer %s for %s/%s...\n' "$release_tag" "$release_os" "$release_arch"
 download "${release_url}/${archive_name}" "$archive_path"
@@ -187,13 +189,16 @@ version_output=$("$candidate" --version 2>&1) || fail "the downloaded codexomete
 [ ! -d "$target" ] || fail "installation target exists and is a directory: $target"
 
 if mkdir -p "$bin_dir" 2>/dev/null && [ -w "$bin_dir" ]; then
-  check_update_target
+  check_update_target || fail "$target_changed_message"
   staged_target=$(mktemp "${bin_dir}/.${binary_name}.XXXXXX") || fail "could not create a staged executable in $bin_dir"
   if ! install -m 0755 "$candidate" "$staged_target"; then
     rm -f "$staged_target"
     fail "could not stage the executable in $bin_dir"
   fi
-  if ! mv -f "$staged_target" "$target"; then
+  if ! check_update_target; then
+    rm -f "$staged_target"
+    fail "$target_changed_message"
+  elif ! mv -f "$staged_target" "$target"; then
     rm -f "$staged_target"
     fail "could not replace $target"
   fi
@@ -201,13 +206,16 @@ else
   command -v sudo >/dev/null 2>&1 || fail "$bin_dir is not writable and sudo is unavailable; set CODEXOMETER_BIN_DIR to a writable directory"
   sudo mkdir -p "$bin_dir"
   [ ! -d "$target" ] || fail "installation target exists and is a directory: $target"
-  check_update_target
+  check_update_target || fail "$target_changed_message"
   staged_target=$(sudo mktemp "${bin_dir}/.${binary_name}.XXXXXX") || fail "could not create a staged executable in $bin_dir"
   if ! sudo install -m 0755 "$candidate" "$staged_target"; then
     sudo rm -f "$staged_target"
     fail "could not stage the executable in $bin_dir"
   fi
-  if ! sudo mv -f "$staged_target" "$target"; then
+  if ! check_update_target; then
+    sudo rm -f "$staged_target"
+    fail "$target_changed_message"
+  elif ! sudo mv -f "$staged_target" "$target"; then
     sudo rm -f "$staged_target"
     fail "could not replace $target"
   fi
