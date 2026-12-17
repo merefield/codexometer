@@ -354,6 +354,7 @@ func main() {
 }
 
 type dependencies struct {
+	update            func(context.Context, bool, io.Writer, io.Writer) error
 	checkAuth         func(context.Context, string) (codex.Snapshot, error)
 	listDigBenchGames func(context.Context, string) ([]string, error)
 	runDigBench       func(context.Context, string, string, string, codex.DigBenchOptions) (codex.DigBenchResult, error)
@@ -363,6 +364,7 @@ type dependencies struct {
 
 func defaultDependencies() dependencies {
 	return dependencies{
+		update: updateSelf,
 		checkAuth: func(ctx context.Context, binary string) (codex.Snapshot, error) {
 			return (codex.Client{Binary: binary}).Fetch(ctx)
 		},
@@ -383,8 +385,16 @@ func defaultDependencies() dependencies {
 }
 
 func run(args []string, stdout, stderr io.Writer, deps dependencies) int {
+	if len(args) > 0 && args[0] == "update" {
+		return runUpdate(args[1:], stdout, stderr, deps)
+	}
 	flags := flag.NewFlagSet("codexometer", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	flags.Usage = func() {
+		fmt.Fprintln(stderr, "Usage: codexometer [options]")
+		fmt.Fprintln(stderr, "       codexometer update [--check]   update this copy or check for a newer release")
+		flags.PrintDefaults()
+	}
 	var quotaSteps quotaStepFlags
 	var (
 		codexPath          = flags.String("codex", "codex", "path to the Codex CLI")
@@ -410,6 +420,10 @@ func run(args []string, stdout, stderr io.Writer, deps dependencies) int {
 	flags.BoolVar(&printVersion, "version", false, "print the version and exit")
 	flags.BoolVar(&printVersion, "v", false, "print the version and exit")
 	if err := flags.Parse(args); err != nil {
+		return 2
+	}
+	if flags.NArg() != 0 {
+		fmt.Fprintf(stderr, "codexometer: unexpected argument %q; see codexometer --help\n", flags.Arg(0))
 		return 2
 	}
 

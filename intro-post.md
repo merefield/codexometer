@@ -304,7 +304,9 @@ It is written in Go and builds as a standalone binary for macOS, Windows, and Li
 
 ## Install and upgrade
 
-The release installer is also the easiest way to upgrade. It downloads the pre-built binary for your platform, verifies the published SHA-256 checksum, confirms the release version, and installs it without requiring Go.
+Already installed? Run `codexometer update --check` to compare versions or `codexometer update` to upgrade the copy you launched. Restart any open dashboards afterwards. If you have an older version without this command, run the installer below once more.
+
+For a first install, the release installer downloads the pre-built binary for your platform, verifies the published SHA-256 checksum, confirms the release version, and installs it without requiring Go.
 
 On macOS or Linux:
 
