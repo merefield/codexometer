@@ -338,7 +338,8 @@ and filename, even if you have several copies on `PATH`.
   process with the same process-only execution policy as above.
 - **Tagged `go install` builds:** uses `go install` for the exact release tag in a
   temporary directory, verifies the version and replaces the original. This
-  requires a working Go toolchain and a writable installation directory.
+  requires a working Go toolchain and a writable installation directory. An
+  ephemeral `go run` copy is reported as a local build and is never replaced.
 - **Local builds and recognised package-manager locations:** reports the
   available version and leaves the executable alone. Rebuild your checkout
   or use the package manager that installed it.

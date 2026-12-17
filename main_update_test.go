@@ -103,23 +103,39 @@ func TestUpdateInstallationIdentity(t *testing.T) {
 	const tag = "v1.2.3"
 	for _, tc := range []struct {
 		mod  debug.Module
+		path string
 		want installKind
 	}{
-		{debug.Module{Path: updateModule, Version: tag, Sum: "h1:abc"}, goInstall},
-		{debug.Module{Path: updateModule, Version: tag}, localBuild},
-		{debug.Module{Path: updateModule, Version: tag, Sum: "h1:abc", Replace: &debug.Module{}}, localBuild},
-		{debug.Module{Path: "example.com/fork", Version: tag, Sum: "h1:abc"}, localBuild},
-		{debug.Module{Path: updateModule, Version: "(devel)"}, localBuild},
+		{debug.Module{Path: updateModule, Version: tag, Sum: "h1:abc"}, filepath.Join(t.TempDir(), "bin", "codexometer"), goInstall},
+		{debug.Module{Path: updateModule, Version: tag}, filepath.Join(t.TempDir(), "codexometer"), localBuild},
+		{debug.Module{Path: updateModule, Version: tag, Sum: "h1:abc", Replace: &debug.Module{}}, filepath.Join(t.TempDir(), "codexometer"), localBuild},
+		{debug.Module{Path: "example.com/fork", Version: tag, Sum: "h1:abc"}, filepath.Join(t.TempDir(), "codexometer"), localBuild},
+		{debug.Module{Path: updateModule, Version: "(devel)"}, filepath.Join(t.TempDir(), "codexometer"), localBuild},
 	} {
-		if got := installation(tag, &debug.BuildInfo{Main: tc.mod}); got != tc.want {
+		if got := installation(tag, tc.path, &debug.BuildInfo{Main: tc.mod}); got != tc.want {
 			t.Fatalf("origin of %#v: got %v, want %v", tc.mod, got, tc.want)
 		}
 	}
 	original := releaseBuild
 	t.Cleanup(func() { releaseBuild = original })
 	releaseBuild = "true"
-	if installation(tag, nil) != releaseInstall {
+	if installation(tag, "codexometer", nil) != releaseInstall {
 		t.Fatal("GoReleaser binary not recognised")
+	}
+}
+
+func TestUpdateRejectsTransientGoExecutables(t *testing.T) {
+	const tag = "v1.2.3"
+	build := &debug.BuildInfo{Main: debug.Module{Path: updateModule, Version: tag, Sum: "h1:abc"}}
+	cache := t.TempDir()
+	t.Setenv("GOCACHE", cache)
+	for _, path := range []string{
+		filepath.Join(cache, "ab", "cached-codexometer"),
+		filepath.Join(os.TempDir(), "go-build123", "b001", "exe", "codexometer"),
+	} {
+		if got := installation(tag, path, build); got != localBuild {
+			t.Errorf("transient executable %q classified as %v", path, got)
+		}
 	}
 }
 

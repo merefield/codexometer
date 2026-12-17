@@ -87,15 +87,39 @@ const (
 	goInstall
 )
 
-func installation(tag string, build *debug.BuildInfo) installKind {
+func installation(tag, path string, build *debug.BuildInfo) installKind {
 	if releaseBuild == "true" {
 		return releaseInstall
 	}
 	if build != nil && build.Main.Path == updateModule && build.Main.Sum != "" &&
-		build.Main.Replace == nil && build.Main.Version == tag && semver.Prerelease(tag) == "" {
+		build.Main.Replace == nil && build.Main.Version == tag && semver.Prerelease(tag) == "" &&
+		!transientGoExecutable(path) {
 		return goInstall
 	}
 	return localBuild
+}
+
+// A tagged go run has the same module metadata as go install, but its
+// executable lives in Go's temporary or content-addressed build cache. Those
+// files are ephemeral and must never be treated as the user's installation.
+func transientGoExecutable(path string) bool {
+	if cache := os.Getenv("GOCACHE"); cache != "" && cache != "off" && pathWithin(path, cache) {
+		return true
+	}
+	if cache, err := os.UserCacheDir(); err == nil && pathWithin(path, filepath.Join(cache, "go-build")) {
+		return true
+	}
+	if relative, err := filepath.Rel(os.TempDir(), path); err == nil && relative != "." && relative != ".." &&
+		!strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		first, _, _ := strings.Cut(filepath.ToSlash(relative), "/")
+		return strings.HasPrefix(first, "go-build")
+	}
+	return false
+}
+
+func pathWithin(path, directory string) bool {
+	relative, err := filepath.Rel(directory, path)
+	return err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))
 }
 
 func updateSelf(ctx context.Context, check bool, stdout, stderr io.Writer) error {
@@ -123,7 +147,7 @@ func updateSelf(ctx context.Context, check bool, stdout, stderr io.Writer) error
 	}
 	current := "v" + version.Current()
 	build, _ := debug.ReadBuildInfo()
-	return updateCopy(ctx, current, tag, path, installation(current, build), check, stdout, stderr)
+	return updateCopy(ctx, current, tag, path, installation(current, path, build), check, stdout, stderr)
 }
 
 func updateCopy(ctx context.Context, current, latest, path string, kind installKind, check bool, stdout, stderr io.Writer) error {
