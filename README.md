@@ -314,6 +314,35 @@ release. Both installers print a reminder if the destination is not already on
 The installer scripts are ordinary text files in this repository and can be
 downloaded and inspected before execution.
 
+### Update an existing installation
+
+```sh
+codexometer update --check   # show the installed and latest stable versions only
+codexometer update           # upgrade the copy you ran
+```
+
+Older releases without this command need one more upgrade using their original
+installer. After an update, restart any open dashboards and check
+`codexometer --version`. Codexometer never checks for updates on normal startup.
+Neither command needs a Codex login or uses your Codex quota.
+
+The command checks the latest stable GitHub release and skips reinstalls and
+downgrades. It follows symlinks to the actual executable and keeps its directory
+and filename, even if you have several copies on `PATH`.
+
+- **Release downloads:** runs the existing installer embedded in the binary,
+  pinned to the selected tag. The installer checks the downloaded archive's
+  SHA-256 and the new executable's version. Installer mirror and destination
+  overrides are ignored. On macOS and Linux this may prompt for `sudo` when
+  the directory is protected. Windows uses a separate Windows PowerShell
+  process with the same process-only execution policy as above.
+- **Tagged `go install` builds:** uses `go install` for the exact release tag in a
+  temporary directory, verifies the version and replaces the original. This
+  requires a working Go toolchain and a writable installation directory.
+- **Local builds and recognised package-manager locations:** reports the
+  available version and leaves the executable alone. Rebuild your checkout
+  or use the package manager that installed it.
+
 ### Install from source
 
 Developers with a current Go toolchain can build and install from source:
@@ -3239,6 +3268,7 @@ immediately; inline mode and terminals smaller than 68 columns or eight rows
 open directly.
 
 ```text
+update [--check]   upgrade this copy or check for a newer stable release
 --codex PATH       path to the Codex CLI (default: codex)
 --check-auth       verify the current Codex login and exit
 --error-log PATH   opt into bounded JSON operational diagnostics (off by default)

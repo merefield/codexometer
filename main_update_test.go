@@ -1,0 +1,261 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestRunUpdate(t *testing.T) {
+	for _, tc := range []struct {
+		args string
+		code int
+		want string
+	}{
+		{"update", 0, "install"},
+		{"update --check", 0, "check only"},
+		{"update --help", 0, "Usage: codexometer update"},
+		{"update --check extra", 2, "Usage: codexometer update"},
+		{"update --web", 2, "Usage: codexometer update"},
+		{"--demo update", 2, "unexpected argument"},
+		{"--help", 2, "codexometer update [--check]"},
+	} {
+		t.Run(tc.args, func(t *testing.T) {
+			var out bytes.Buffer
+			deps := dependencies{update: func(ctx context.Context, check bool, stdout, stderr io.Writer) error {
+				if _, ok := ctx.Deadline(); !ok {
+					t.Fatal("unbounded update")
+				}
+				if check {
+					io.WriteString(stdout, "check only")
+				} else {
+					io.WriteString(stdout, "install")
+				}
+				return nil
+			}}
+			code := run(strings.Fields(tc.args), &out, &out, deps)
+			if code != tc.code || !strings.Contains(out.String(), tc.want) {
+				t.Fatalf("exit %d: %s", code, out.String())
+			}
+		})
+	}
+	var errOut bytes.Buffer
+	deps := dependencies{update: func(context.Context, bool, io.Writer, io.Writer) error {
+		return errors.New("offline")
+	}}
+	if code := run([]string{"update"}, io.Discard, &errOut, deps); code != 1 || !strings.Contains(errOut.String(), "offline") {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+}
+
+type updateTransport func(*http.Request) (*http.Response, error)
+
+func (f updateTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestLatestRelease(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		body       string
+		httpStatus int
+		want       string
+	}{
+		{"stable", `{"tag_name":"v0.10.1","draft":false,"prerelease":false}`, 200, "v0.10.1"},
+		{"prerelease", `{"tag_name":"v1.0.0","prerelease":true}`, 200, ""},
+		{"draft", `{"tag_name":"v1.0.0","draft":true}`, 200, ""},
+		{"rc", `{"tag_name":"v1.0.0-rc.1"}`, 200, ""},
+		{"short", `{"tag_name":"v1.2"}`, 200, ""},
+		{"missing", `{}`, 200, ""},
+		{"injection", `{"tag_name":"v1.2.3; echo bad"}`, 200, ""},
+		{"garbage", `{"tag_name":"v1.2.3"} <bad>`, 200, ""},
+		{"too large", `{"tag_name":"v1.2.3"}` + strings.Repeat(" ", 1<<20), 200, ""},
+		{"rate limited", `{"tag_name":"v1.2.3"}`, 403, ""},
+		{"network error", "", 0, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &http.Client{Transport: updateTransport(func(r *http.Request) (*http.Response, error) {
+				if r.URL.String() != "https://api.github.com/repos/merefield/codexometer/releases/latest" ||
+					r.Method != "GET" || r.Header.Get("Authorization") != "" {
+					t.Fatalf("unexpected request: %s %s", r.Method, r.URL)
+				}
+				if tc.httpStatus == 0 {
+					return nil, errors.New("offline")
+				}
+				return &http.Response{StatusCode: tc.httpStatus, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+			})}
+			got, err := latestRelease(t.Context(), client)
+			if got != tc.want || (err != nil) != (tc.want == "") {
+				t.Fatalf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestUpdateInstallationIdentity(t *testing.T) {
+	const tag = "v1.2.3"
+	for _, tc := range []struct {
+		mod  debug.Module
+		want installKind
+	}{
+		{debug.Module{Path: updateModule, Version: tag, Sum: "h1:abc"}, goInstall},
+		{debug.Module{Path: updateModule, Version: tag}, localBuild},
+		{debug.Module{Path: updateModule, Version: tag, Sum: "h1:abc", Replace: &debug.Module{}}, localBuild},
+		{debug.Module{Path: "example.com/fork", Version: tag, Sum: "h1:abc"}, localBuild},
+		{debug.Module{Path: updateModule, Version: "(devel)"}, localBuild},
+	} {
+		if got := installation(tag, &debug.BuildInfo{Main: tc.mod}); got != tc.want {
+			t.Fatalf("origin of %#v: got %v, want %v", tc.mod, got, tc.want)
+		}
+	}
+	original := releaseBuild
+	t.Cleanup(func() { releaseBuild = original })
+	releaseBuild = "true"
+	if installation(tag, nil) != releaseInstall {
+		t.Fatal("GoReleaser binary not recognised")
+	}
+}
+
+func TestUpdateSkipsInstallation(t *testing.T) {
+	for _, tc := range []struct {
+		current, latest string
+		kind            installKind
+		path            string
+		check, fail     bool
+		message         string
+	}{
+		{"v0.9.9", "v0.10.0", releaseInstall, "missing", true, false, "Update available"},
+		{"v0.9.9", "v0.10.0", goInstall, "missing", true, false, "Update available"},
+		{"v0.10.0", "v0.9.9", releaseInstall, "missing", false, false, "Not downgrading"},
+		{"v0.10.0", "v0.10.0", goInstall, "missing", false, false, "Already up to date"},
+		{"v1.2.3", "v1.2.4", localBuild, "missing", false, true, "rebuild"},
+		{"v1.2.3+dirty", "v1.2.4", localBuild, "missing", true, false, "rebuild"},
+		{"v1.2.3", "v1.2.4", releaseInstall, "/opt/homebrew/Cellar/codexometer/1.2.3/bin/codexometer", false, true, "package manager"},
+		{"v1.2.3", "v1.2.4", releaseInstall, "C:/Users/name/scoop/apps/codexometer/current/codexometer.exe", true, false, "package manager"},
+	} {
+		var out bytes.Buffer
+		err := updateCopy(t.Context(), tc.current, tc.latest, tc.path, tc.kind, tc.check, &out, &out)
+		if (err != nil) != tc.fail || !strings.Contains(out.String(), tc.message) || strings.Contains(out.String(), "Updated to") {
+			t.Errorf("%+v: %v: %s", tc, err, out.String())
+		}
+	}
+}
+
+func TestUpdateEnvironment(t *testing.T) {
+	for _, name := range []string{"CODEXOMETER_REPOSITORY", "CODEXOMETER_GITHUB_URL", "CODEXOMETER_GITHUB_API_URL", "CODEXOMETER_VERSION", "CODEXOMETER_BIN_NAME", "CODEXOMETER_BIN_DIR", "OPENAI_API_KEY", "CODEX_API_KEY", "CODEXOMETER_BENCHMARK_API_KEY", "DIGBENCH_API_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"} {
+		t.Setenv(name, "must-not-inherit")
+	}
+	t.Setenv("HTTPS_PROXY", "https://proxy.invalid")
+	env := strings.Join(updateEnvironment(), "\n")
+	if strings.Contains(env, "must-not-inherit") || !strings.Contains(env, "HTTPS_PROXY=https://proxy.invalid") {
+		t.Fatal("installer environment leaked credentials/overrides or lost proxy settings")
+	}
+	if os.Getenv("CODEXOMETER_BIN_DIR") != "must-not-inherit" {
+		t.Fatal("update mutated the caller's environment")
+	}
+}
+
+func TestUpdateSkipsNonFile(t *testing.T) {
+	err := updateCopy(t.Context(), "v1.0.0", "v2.0.0", t.TempDir(), releaseInstall, false, io.Discard, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "unsafe installation target") {
+		t.Fatalf("accepted a directory: %v", err)
+	}
+}
+
+func TestUpdateRejectsTargetChangedDuringCheck(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "meter")
+	if err := os.WriteFile(path, []byte("one"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil || verifyTarget(path, info) != nil {
+		t.Fatal("unchanged file rejected", err)
+	}
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("two"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if verifyTarget(path, info) == nil {
+		t.Fatal("replacement not detected")
+	}
+}
+
+func TestUpdateReplacesRunningExecutable(t *testing.T) {
+	// Only the disposable copy of this test binary may replace itself.
+	if dir := os.Getenv("CODEXOMETER_TEST_SWAP_DIR"); dir != "" {
+		path, err := os.Executable()
+		if err != nil || path != filepath.Join(dir, "update-fixture.exe") {
+			t.Fatalf("not the isolated test binary: %v", err)
+		}
+		candidate := filepath.Join(dir, "stage", "new.exe")
+		if err := replaceExecutable(path, candidate, os.Stderr); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "update-fixture.exe")
+	if err := os.WriteFile(target, data, 0755); err != nil {
+		t.Fatal(err)
+	}
+	stage := filepath.Join(dir, "stage")
+	if err := os.Mkdir(stage, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "new.exe"), []byte("updated"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	child := exec.CommandContext(t.Context(), target, "-test.run=^TestUpdateReplacesRunningExecutable$")
+	child.Env = append(os.Environ(), "CODEXOMETER_TEST_SWAP_DIR="+dir)
+	if out, err := child.CombinedOutput(); err != nil {
+		t.Fatalf("replace running binary: %v: %s", err, out)
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "updated" {
+		t.Fatalf("wrong replacement (%d bytes): %v", len(got), err)
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		remaining, err := os.ReadDir(stage)
+		if errors.Is(err, os.ErrNotExist) || (err == nil && len(remaining) == 0) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("unexpected leftovers: %v, %v", remaining, err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func TestUpdateRestoresOldCopyIfReplacementFails(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "old.exe")
+	if err := os.WriteFile(target, []byte("original"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceExecutable(target, filepath.Join(dir, "missing.exe"), io.Discard); err == nil {
+		t.Fatal("non-existent replacement reported success")
+	}
+	if got, err := os.ReadFile(target); err != nil || string(got) != "original" {
+		t.Fatalf("old executable lost: %q, %v", got, err)
+	}
+}
