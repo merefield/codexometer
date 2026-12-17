@@ -133,11 +133,21 @@ func replaceExecutable(path, candidate string, stderr io.Writer) error {
 	}
 	if err := os.Remove(backup); err != nil {
 		// Windows may keep the old image locked until this process exits.
+		// Another dashboard may also be using it, so retry for a bounded period.
 		// Delete only that one file and its now-empty private directory.
 		cleanup := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `
 			Wait-Process -Id $env:UpdaterPID -Timeout 30 -ErrorAction SilentlyContinue
-			[IO.File]::Delete($env:UpdaterBackup)
-			[IO.Directory]::Delete([IO.Path]::GetDirectoryName($env:UpdaterBackup))`)
+			$deadline = [DateTime]::UtcNow.AddHours(1)
+			do {
+				try {
+					[IO.File]::Delete($env:UpdaterBackup)
+					[IO.Directory]::Delete([IO.Path]::GetDirectoryName($env:UpdaterBackup))
+					exit 0
+				} catch {
+					if ([DateTime]::UtcNow -ge $deadline) { exit 1 }
+					Start-Sleep -Milliseconds 250
+				}
+			} while ($true)`)
 		cleanup.Env = append(updateEnvironment(), "UpdaterPID="+strconv.Itoa(os.Getpid()), "UpdaterBackup="+backup)
 		if err := cleanup.Start(); err != nil {
 			fmt.Fprintf(stderr, "After this command exits you can remove %q.\n", backup)
