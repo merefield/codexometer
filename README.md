@@ -1,3 +1,6 @@
+> [!NOTE]
+> We don’t accept pull requests. To report a problem or request a feature, please [open a GitHub issue](https://github.com/merefield/codexometer/issues/new).
+
 # Codexometer
 
 [![Version](https://img.shields.io/github/v/tag/merefield/codexometer?sort=semver&label=version)](https://github.com/merefield/codexometer/tags)
