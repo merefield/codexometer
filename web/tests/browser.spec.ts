@@ -493,6 +493,10 @@ test('live activity replaces one literal line, never the reply or approval', asy
   await setOverviewDetail(page, 1);
   const line = page.locator('.activity[role=status]');
   await expect(line).toContainText(session.progress.message);
+  // A space between flex children collapses; keep it inside each segment.
+  expect(await line.locator('.subject').textContent()).toBe(
+    ' // warehouse.query',
+  );
   await expect(line.locator('em')).toHaveCount(0);
   await expect(page.getByText('No session context available.')).toHaveCount(0);
   await page.getByRole('link', { name: 'WORKING', exact: true }).click();

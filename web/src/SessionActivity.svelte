@@ -2,15 +2,17 @@
   import type { ActivityLine } from './contracts.generated';
 
   let { line }: { line: ActivityLine } = $props();
+  const separator = ' // ';
 </script>
 
 <div class="activity" role="status" aria-atomic="true">
   <span class="wave" aria-hidden="true"><i>●</i><i>●</i><i>●</i></span>
   <strong>{line.label}</strong>
-  {#if line.steps}<b class="steps" aria-hidden="true"> // {line.steps}</b>{/if}
-  {#if line.subject}<b class="subject"> // {line.subject}</b>{/if}
-  {#if line.message}<span class="message"> // {line.message}</span>{/if}
-  {#if line.extra}<b class="extra"> // {line.extra}</b>{/if}
+  {#if line.steps}<b class="steps" aria-hidden="true">{separator}{line.steps}</b
+    >{/if}
+  {#if line.subject}<b class="subject">{separator}{line.subject}</b>{/if}
+  {#if line.message}<span class="message">{separator}{line.message}</span>{/if}
+  {#if line.extra}<b class="extra">{separator}{line.extra}</b>{/if}
 </div>
 
 <style>
