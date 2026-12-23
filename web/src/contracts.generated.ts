@@ -43,6 +43,14 @@ export interface ActionQuestion {
   options: Array<string> | null;
 }
 
+export interface ActivityLine {
+  label: string;
+  steps?: string;
+  subject?: string;
+  message?: string;
+  extra?: string;
+}
+
 export interface ApprovalReview {
   title: string;
   fields: Array<ApprovalReviewField> | null;
@@ -254,6 +262,7 @@ export interface Segment {
 }
 
 export interface Session {
+  progress?: ActivityLine | null;
   reviewer?: string;
   autoReview?: ReviewAssessment | null;
   approvalReview?: ApprovalReview | null;

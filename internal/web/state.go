@@ -26,6 +26,7 @@ type Source interface {
 // Deliberately project source types: never serialize approval/input capabilities,
 // account fingerprints, arbitrary errors, or authentication objects to browsers.
 type session struct {
+	Progress              *statusline.ActivityLine      `json:"progress,omitempty"`
 	Reviewer              string                        `json:"reviewer,omitempty"`
 	AutoReview            *codex.ReviewAssessment       `json:"autoReview,omitempty"`
 	ApprovalReview        *codex.ApprovalReview         `json:"approvalReview,omitempty"`
@@ -371,7 +372,12 @@ func (s *store) live(l codex.LiveUsageSnapshot, err error, now time.Time) {
 			if message := row.Context.AssistantProse(); message != "" && message == text {
 				doc = s.proseCache.Get(codex.SanitizeSessionContext(message))
 			}
+			var progress *statusline.ActivityLine
+			if row.Active && sessionStatus(row) == "WORKING" {
+				progress = statusline.Activity(row.Progress)
+			}
 			s.state.Sessions = append(s.state.Sessions, session{
+				Progress: progress,
 				Prose:    doc,
 				Reviewer: codex.SanitizeSessionContext(row.Context.Reviewer), AutoReview: row.Context.ReviewAssessment(),
 				ReadStateKnown: row.ReadState.Known(), Unread: row.ReadState.Unread, ReadRevision: row.ReadState.Revision, ReplyTurn: sessionReplyTurn(row),
@@ -406,6 +412,7 @@ func (s *store) live(l codex.LiveUsageSnapshot, err error, now time.Time) {
 		// Never keep an apparently authoritative approval/working status on failure.
 		for i := range s.state.Sessions {
 			s.state.Sessions[i].Status = "STALE"
+			s.state.Sessions[i].Progress = nil
 			s.state.Sessions[i].Failed = false
 		}
 	}

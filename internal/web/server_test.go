@@ -334,6 +334,34 @@ func TestDisplayProjectionAndAccountIsolation(t *testing.T) {
 	}
 }
 
+func TestLiveActivityProjection(t *testing.T) {
+	for _, control := range []bool{false, true} {
+		s := newStore()
+		s.state.Control = control
+		row := codex.LiveUsageSession{ID: "s", Active: true, Working: true,
+			Progress: codex.SessionProgress{Kind: "MCP", Tool: "warehouse.lookup", Message: "Reading records"}}
+		publish := func(err error) session {
+			s.live(codex.LiveUsageSnapshot{Sessions: []codex.LiveUsageSession{row}}, err, time.Now())
+			return s.state.Sessions[0]
+		}
+		if got := publish(nil); got.Progress == nil || got.Progress.Message != "Reading records" || got.Text != "" || got.MCPTool != nil || got.Command != "" {
+			t.Fatal(got)
+		}
+		row.Attention = codex.SessionAttentionApproval
+		if got := publish(nil); got.Progress != nil || got.Status != "APPROVAL NEEDED" {
+			t.Fatal(got)
+		}
+		row.Attention = codex.SessionAttentionNone
+		row.Progress = codex.SessionProgress{Kind: "PLAN", Steps: "■▣", Step: 2, Total: 2, Message: "Testing"}
+		if got := publish(nil); got.Progress == nil || got.Progress.Steps != "■▣" || got.Progress.Subject != "STEP 2/2" {
+			t.Fatal(got)
+		}
+		if got := publish(errors.New("offline")); got.Progress != nil || got.Status != "STALE" {
+			t.Fatal(got)
+		}
+	}
+}
+
 func TestWorkingContextProjection(t *testing.T) {
 	s := newStore()
 	now := time.Now()
