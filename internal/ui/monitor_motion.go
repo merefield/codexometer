@@ -40,10 +40,27 @@ func SessionMouseFilter() func(tea.Model, tea.Msg) tea.Msg {
 				return nil
 			}
 			return latest
-		case tea.MouseMsg, tea.KeyMsg, tea.PasteMsg, tea.BlurMsg, tea.WindowSizeMsg:
+		case tea.MouseMsg, tea.BlurMsg, tea.WindowSizeMsg:
+			// Only newer coordinates or a lost surface invalidate the pointer.
+			// Keyboard and paste input leave the final position to be hit-tested
+			// against the current layout when the frame arrives.
 			pending = nil
 		}
 		return msg
+	}
+}
+
+// Clear the old target before routing input: selection, clicks and scrolling
+// can all consume the event before the usual hover hit tests run.
+func (m *Model) invalidateSessionHover(msg tea.Msg) {
+	if m.meterView != viewMonitor {
+		return
+	}
+	switch msg.(type) {
+	case tea.MouseMsg, tea.BlurMsg, tea.WindowSizeMsg:
+		m.hoveredButton = footerButtonNone
+		m.monitorContextHover, m.monitorDismissHover = "", ""
+		m.mainTabHovered, m.versionHovered, m.scheduleUI.toggleHover = false, false, false
 	}
 }
 

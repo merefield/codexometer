@@ -29,6 +29,7 @@ type monitorReadDwellElapsed monitorReadDwell
 // Only deliberate selection/expansion starts the wide-row dwell. Full detail
 // reviews immediately; rendering, restored layouts and result arrival do not.
 func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
+	m.invalidateSessionHover(message)
 	var selectionCmd tea.Cmd
 	if m, message, selectionCmd = m.updateMonitorSelection(message); message == nil {
 		return m, selectionCmd
