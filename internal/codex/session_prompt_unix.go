@@ -11,6 +11,9 @@ import (
 
 // Runtime events invalidate editors immediately, between telemetry polls.
 func (p *daemonStatusProvider) promptLifecycleLocked(method string, raw json.RawMessage) {
+	if method == "item/mcpToolCall/progress" || method == "turn/plan/updated" {
+		return // Passive display updates must never establish an editor's turn.
+	}
 	var event struct {
 		ThreadID string `json:"threadId"`
 		TurnID   string `json:"turnId"`
@@ -65,6 +68,9 @@ func (p *daemonStatusProvider) promptLifecycleLocked(method string, raw json.Raw
 		p.statuses = map[string]sessionRuntimeStatus{}
 	}
 	p.statuses[event.ThreadID] = status
+	if s := p.contexts[event.ThreadID]; s != nil && runtimeAcceptsFollowup(status) {
+		s.progress = sessionProgressState{}
+	}
 	if !runtimeAcceptsFollowup(status) {
 		if s := p.contexts[event.ThreadID]; s != nil {
 			s.promptToken = ""

@@ -287,8 +287,15 @@ func (p *daemonStatusProvider) statusSnapshotLocked(threadIDs []string) sessionD
 		contexts = map[string]SessionContext{}
 	}
 	var guards map[string]answerGuards
+	progress := make(map[string]SessionProgress)
+	now := time.Now()
 	for _, id := range threadIDs {
 		c := contexts[id]
+		if s := p.contexts[id]; s != nil && !s.ended && statuses[id] == sessionRuntimeWorking {
+			if current := s.progress.snapshot(now); current.Kind != "" {
+				progress[id] = current
+			}
+		}
 		if !c.HasDisplayText() && !c.pending() && statuses[id] == sessionRuntimeIdle {
 			if saved := p.resumedThreads[id].context; saved.HasDisplayText() {
 				c = saved
@@ -322,6 +329,7 @@ func (p *daemonStatusProvider) statusSnapshotLocked(threadIDs []string) sessionD
 		Goals:              goals,
 		UsageCoverage:      coverage,
 		Contexts:           contexts,
+		Progress:           progress,
 		AnswerGuards:       guards,
 		WorkingDirectories: directories,
 		Statuses:           statuses,

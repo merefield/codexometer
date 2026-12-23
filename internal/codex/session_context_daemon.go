@@ -26,6 +26,7 @@ type daemonContextState struct {
 	finishedTurn                                    string
 	turnToken                                       string
 	activity                                        sessionActivityState
+	progress                                        sessionProgressState
 	approvalsLimited                                bool
 	promptToken                                     string
 	promptSpent                                     bool
@@ -86,6 +87,19 @@ func daemonContextEvent(states map[string]*daemonContextState, method string, id
 		return
 	}
 	state := states[p.ThreadID]
+	// Display-only notifications cannot establish a thread, turn or tool.
+	if method == "item/mcpToolCall/progress" || method == "turn/plan/updated" {
+		if state == nil || state.ended || p.TurnID == "" || !state.acceptTurn(p.TurnID) {
+			return
+		}
+		if method == "item/mcpToolCall/progress" {
+			state.progress.updateMCP(p.TurnID, p.ItemID, raw)
+		} else if p.TurnID == state.activeTurn || p.TurnID == state.progress.turn {
+			state.progress.updatePlan(raw)
+			state.progress.retryUntil = time.Time{}
+		}
+		return
+	}
 	if state == nil {
 		if len(states) >= 256 {
 			return
@@ -130,6 +144,7 @@ func daemonContextEvent(states map[string]*daemonContextState, method string, id
 			}
 		}
 		state.finishedTurn = p.Turn.ID
+		state.progress = sessionProgressState{}
 		// Keep the observed task alongside its reply until the next turn.
 		state.ended = true
 		state.userItems = nil
@@ -156,13 +171,23 @@ func daemonContextEvent(states map[string]*daemonContextState, method string, id
 		}
 		return
 	case "error":
-		if p.WillRetry == nil || *p.WillRetry || state.ended || state.activeTurn != "" && p.TurnID != state.activeTurn {
+		if p.WillRetry == nil || state.ended || state.activeTurn != "" && p.TurnID != state.activeTurn {
 			return
 		}
 		failure := sessionFailureContext(c, p.Error)
 		if !failureAffectsTurn(failure) {
 			return
 		}
+		if *p.WillRetry {
+			// No retry-ended event exists. Yield to fresh work or expire the
+			// transient notice; never forward arbitrary API diagnostics.
+			if p.TurnID != "" && (p.TurnID == state.activeTurn || p.TurnID == state.progress.turn) {
+				state.progress.retryUntil = now.Add(10 * time.Second)
+				state.progress.overloaded = failure.FailureCode == "serverOverloaded"
+			}
+			return
+		}
+		state.progress = sessionProgressState{}
 		state.latest = failure
 		state.ended, state.completed = true, false
 		state.streamItem, state.streamText = "", ""
@@ -293,6 +318,10 @@ func daemonContextEvent(states map[string]*daemonContextState, method string, id
 			}
 		}
 	case "item/completed":
+		if p.TurnID != "" && p.TurnID == state.progress.turn {
+			delete(state.progress.items, p.Item.ID)
+		}
+		state.progress.retryUntil = time.Time{}
 		if p.Item.Type == "userMessage" {
 			// Started items and the steer RPC acknowledgement are not proof
 			// that input has been incorporated. Only this completion is.
@@ -365,6 +394,8 @@ func daemonContextEvent(states map[string]*daemonContextState, method string, id
 			c = state.activity.context(c)
 		}
 	case "item/started":
+		state.progress.retryUntil = time.Time{}
+		state.progress.start(p.TurnID, p.Item.ID, p.Item.Type, raw)
 		if p.Item.Type == "fileChange" {
 			state.capturePatch(p.TurnID, p.Item.ID, p.Item.Changes)
 			return
@@ -414,6 +445,7 @@ func daemonContextEvent(states map[string]*daemonContextState, method string, id
 		if p.ItemID == "" || p.ItemID != state.streamItem || p.TurnID != state.streamTurn {
 			return
 		}
+		state.progress.retryUntil = time.Time{}
 		state.streamText = boundedStreamText(state.streamText + p.Delta)
 		c.ItemID, c.Streaming = p.ItemID, true
 		c.Kind, c.Text = SessionContextActivity, SanitizeSessionContext(state.streamText)
