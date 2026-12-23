@@ -29,7 +29,13 @@ type monitorReadDwellElapsed monitorReadDwell
 // Only deliberate selection/expansion starts the wide-row dwell. Full detail
 // reviews immediately; rendering, restored layouts and result arrival do not.
 func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
-	m.invalidateSessionHover(message)
+	// Selection, clicks and scrolling can consume input before hover hit tests.
+	switch message.(type) {
+	case tea.MouseMsg, tea.BlurMsg, tea.WindowSizeMsg:
+		if m.meterView == viewMonitor {
+			m.clearSessionHover()
+		}
+	}
 	var selectionCmd tea.Cmd
 	if m, message, selectionCmd = m.updateMonitorSelection(message); message == nil {
 		return m, selectionCmd
@@ -57,6 +63,10 @@ func (m Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	m.monitorReadIntent = ""
 	next, command := m.update(message)
 	updated := next.(Model)
+	// A pending hover cannot be delivered after a tab or editor takes over.
+	if m.meterView == viewMonitor && !updated.sessionSurfaceActive() && m.sessionSurfaceActive() {
+		updated.clearSessionHover()
+	}
 	deliberate := false
 	switch msg := message.(type) {
 	case tea.KeyPressMsg:

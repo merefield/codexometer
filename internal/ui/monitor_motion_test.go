@@ -158,13 +158,18 @@ func TestSessionHoverInterruptedFrame(t *testing.T) {
 		base, clear := busySessionList()
 		x, y := renderedTextStart(t, base, "Result 0:")
 		away := tea.MouseMotionMsg{X: x, Y: y}
-		for _, event := range []tea.Msg{
-			key('t'), tea.KeyReleaseMsg{Code: 't'}, tea.PasteMsg{Content: "paste"},
-			tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft},
-			tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft},
-			tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown},
-			tea.WindowSizeMsg{Width: 180, Height: 40}, tea.BlurMsg{},
+		for _, tc := range []struct {
+			event tea.Msg
+			keep  bool
+		}{
+			{key('t'), true}, {tea.KeyReleaseMsg{Code: 't'}, true}, {tea.PasteMsg{Content: "paste"}, true},
+			{key('r'), false}, {key('n'), false}, {tea.KeyPressMsg{Code: tea.KeyTab}, false},
+			{tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}, false},
+			{tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}, false},
+			{tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown}, false},
+			{tea.WindowSizeMsg{Width: 180, Height: 40}, false}, {tea.BlurMsg{}, false},
 		} {
+			event := tc.event
 			filter := SessionMouseFilter()
 			m, _ := base.Update(clear)
 			timer := filter(m, away).(tea.BatchMsg)[0]
@@ -173,19 +178,19 @@ func TestSessionHoverInterruptedFrame(t *testing.T) {
 			}
 			m, _ = m.Update(event)
 			last := filter(m, timer())
-			switch event.(type) {
-			case tea.KeyMsg, tea.PasteMsg:
+			if tc.keep {
+				if m.(Model).hoveredButton != footerButtonMonitorClearCheck {
+					t.Fatalf("%v cleared a valid hover before the next frame", event)
+				}
 				if last != away {
-					t.Fatalf("%T dropped the final position: %v", event, last)
+					t.Fatalf("%v dropped the final position: %v", event, last)
 				}
 				m, _ = m.Update(last)
-			default:
-				if last != nil {
-					t.Fatalf("%T replayed old coordinates: %v", event, last)
-				}
+			} else if last != nil {
+				t.Fatalf("%v replayed old coordinates: %v", event, last)
 			}
 			if m.(Model).hoveredButton == footerButtonMonitorClearCheck {
-				t.Errorf("%T left Clear Check highlighted", event)
+				t.Errorf("%v left Clear Check highlighted", event)
 			}
 		}
 	})

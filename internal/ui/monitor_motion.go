@@ -50,18 +50,10 @@ func SessionMouseFilter() func(tea.Model, tea.Msg) tea.Msg {
 	}
 }
 
-// Clear the old target before routing input: selection, clicks and scrolling
-// can all consume the event before the usual hover hit tests run.
-func (m *Model) invalidateSessionHover(msg tea.Msg) {
-	if m.meterView != viewMonitor {
-		return
-	}
-	switch msg.(type) {
-	case tea.MouseMsg, tea.BlurMsg, tea.WindowSizeMsg:
-		m.hoveredButton = footerButtonNone
-		m.monitorContextHover, m.monitorDismissHover = "", ""
-		m.mainTabHovered, m.versionHovered, m.scheduleUI.toggleHover = false, false, false
-	}
+func (m *Model) clearSessionHover() {
+	m.hoveredButton = footerButtonNone
+	m.monitorContextHover, m.monitorDismissHover = "", ""
+	m.mainTabHovered, m.versionHovered, m.scheduleUI.toggleHover = false, false, false
 }
 
 // Leave editors with their own pointer navigation and drag/selection recovery
