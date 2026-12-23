@@ -223,34 +223,51 @@ func (m *Model) setRowContext(id string, mode int) {
 }
 
 func (m Model) expandedContextLines(width int, s monitorSession) []string {
+	return m.expandedDocument(width, s, 0)
+}
+
+// A zero budget measures the complete document for composer/approval fit.
+// Only conversational previews may omit metadata to make room for the text.
+func (m Model) expandedDocument(width int, s monitorSession, rows int) []string {
+	inner := max(width-4, 1)
 	wrap, sanitize := sessionWebTextLines, codex.SanitizeSessionContext
 	if s.preview.Kind == codex.SessionContextApproval {
 		wrap, sanitize = sessionWebLiteralTextLines, codex.SanitizeApprovalText
 	}
 	if s.preview.FileChanges != "" {
-		lines := wrap(sanitize(s.preview.Text), max(width-4, 1))
-		for _, line := range fileApprovalDocument(s.preview.FileChanges, max(width-4, 1)) {
+		lines := wrap(sanitize(s.preview.Text), inner)
+		for _, line := range fileApprovalDocument(s.preview.FileChanges, inner) {
 			lines = append(lines, line.text)
 		}
 		return lines
 	}
 	if !s.hasConversation() {
-		return []string{ansi.Truncate(m.emptyContextLabel(s), max(width-4, 1), "…")}
+		return []string{ansi.Truncate(m.emptyContextLabel(s), inner, "…")}
 	}
-	header := terminalLabel(s.preview.ThreadID) + " // " + terminalLabel(s.preview.Source)
+	source := terminalLabel(s.preview.ThreadID) + " // " + terminalLabel(s.preview.Source)
+	if rows > 0 && s.preview.Text != "" && (s.preview.Kind == codex.SessionContextReply || s.preview.Kind == codex.SessionContextActivity) &&
+		(rows == 1 || ansi.StringWidth(source) > (rows-1)*inner) {
+		return m.splitContextLines(s, inner)
+	}
+	header := source
 	if s.preview.CurrentTask != "" || s.preview.LatestGuidance != "" {
 		if s.preview.CurrentTask != "" {
-			header += "\n" + ansi.Truncate(contextTaskTitle(s.preview)+" // "+strings.Join(strings.Fields(codex.SanitizeSessionContext(s.preview.CurrentTask)), " "), max(width-4, 1), "…")
+			header += "\n" + ansi.Truncate(contextTaskTitle(s.preview)+" // "+strings.Join(strings.Fields(codex.SanitizeSessionContext(s.preview.CurrentTask)), " "), inner, "…")
 		}
 		if s.preview.LatestGuidance != "" {
-			header += "\n" + ansi.Truncate(i18n.Text("LATEST GUIDANCE")+" // "+strings.Join(strings.Fields(codex.SanitizeSessionContext(s.preview.LatestGuidance)), " "), max(width-4, 1), "…")
+			header += "\n" + ansi.Truncate(i18n.Text("LATEST GUIDANCE")+" // "+strings.Join(strings.Fields(codex.SanitizeSessionContext(s.preview.LatestGuidance)), " "), inner, "…")
 		}
 		header += "\n"
 	}
-	if prose := s.preview.AssistantProse(); prose != "" && prose == s.preview.Text {
-		return append(wrap(header, max(width-4, 1)), m.proseLines(sanitize(prose), max(width-4, 1))...)
+	if s.prosePreview() {
+		body := m.proseLines(sanitize(s.preview.Text), inner)
+		prefix := wrap(header, inner)
+		if rows > 0 && header != source && s.preview.Kind == codex.SessionContextReply && !s.preview.Streaming && len(prefix)+len(body) > rows {
+			prefix = wrap(source, inner)
+		}
+		return append(prefix, body...)
 	}
-	return wrap(header+"\n"+sanitize(s.preview.Text), max(width-4, 1))
+	return wrap(header+"\n"+sanitize(s.preview.Text), inner)
 }
 
 // Inline decisions are only offered when the complete source/request fits
@@ -348,19 +365,13 @@ func (m Model) expandedContextText(width, textRows int, s monitorSession, compos
 	if hasWorkingCommand(s.preview) {
 		return m.partialWorkingLines(s.preview, max(width-4, 1), textRows, false, scrolled)
 	}
-	lines := m.expandedContextLines(width, s)
-	if s.preview.Kind == codex.SessionContextReply && !s.preview.Streaming && len(lines) > textRows {
-		// Keep the reply readable in short rows. Full detail retains the task.
-		withoutTask := s
-		withoutTask.preview.CurrentTask, withoutTask.preview.LatestGuidance = "", ""
-		lines = m.expandedContextLines(width, withoutTask)
+	if composer && textRows <= 5 && s.preview.Kind == codex.SessionContextReply &&
+		(m.monitorCommands.open || m.suggestionsActive()) {
+		textRows = 1 // Give the first row to the reply under the popup.
 	}
+	lines := m.expandedDocument(width, s, textRows)
 	if notice := m.quota.notices[s.id]; notice != "" {
 		lines = append(lines, strings.Split(ansi.Hardwrap(codex.SanitizeSessionContext(notice), max(width-4, 1), true), "\n")...)
-	}
-	if composer && textRows <= 5 && len(lines) > 1 && s.preview.Kind == codex.SessionContextReply &&
-		(m.monitorCommands.open || m.suggestionsActive()) {
-		lines = lines[1:] // Give the first row to the reply under the popup.
 	}
 	return lines
 }
@@ -464,6 +475,9 @@ func (m Model) monitorPartialContextPanes() []monitorContextPane {
 			_, width, _ = m.contextColumns(area.width, row)
 		}
 		if mode == contextSplit || mode == contextWide {
+			if panes == nil {
+				panes = make([]monitorContextPane, 0, len(sessions)-i)
+			}
 			panes = append(panes, monitorContextPane{row, monitorRect{x: metrics + 1, y: top, width: width, height: heights[i]}})
 		}
 		top += heights[i]

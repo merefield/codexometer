@@ -141,7 +141,9 @@ func (m Model) monitorWideReadResult(id string) (monitorSession, bool) {
 	rect, _ := m.monitorResultRect(id)
 	header := terminalLabel(row.preview.ThreadID) + " // " + terminalLabel(row.preview.Source)
 	if rect.height <= len(sessionWebTextLines(header, max(rect.width, 1))) {
-		return monitorSession{}, false // Source metadata alone is not a visible reply.
+		// The compact preview may omit its source to show a snippet. Keep
+		// the same minimum review area before acknowledging a result.
+		return monitorSession{}, false
 	}
 	return row, true
 }

@@ -298,9 +298,22 @@ func (m Model) renderMonitorSessions(width, height int, colors palette) string {
 	return view
 }
 
+// Dismiss, copy, navigation and inline controls all probe the same rows.
+// Share the filtered page only within one render or hit-test pass.
+type monitorPage struct {
+	height  int
+	rows    []monitorSession
+	heights []int
+	label   string
+}
+
 func (m Model) monitorSessionPage(height int) ([]monitorSession, []int, string) {
 	if height <= 0 {
 		return nil, nil, ""
+	}
+	if m.geometry != nil && m.geometry.page.height == height {
+		page := &m.geometry.page
+		return page.rows, page.heights, page.label
 	}
 	visible := make([]monitorSession, 0, len(m.monitorSessionData))
 	for _, session := range m.monitorSessionData {
@@ -359,6 +372,9 @@ func (m Model) monitorSessionPage(height int) ([]monitorSession, []int, string) 
 			}
 			break
 		}
+	}
+	if m.geometry != nil {
+		m.geometry.page = monitorPage{height, visible, rowHeights, pageLabel}
 	}
 	return visible, rowHeights, pageLabel
 }
@@ -907,16 +923,14 @@ func (m Model) monitorButtonAt(x, y int) footerButtonID {
 	dashboard := m.monitorDashboardLayout()
 	area := m.monitorArea(dashboard.contentWidth, dashboard.meterHeight)
 	localX, localY := x-2, y-dashboard.meterY
-	if m.monitorResetEnabled() && area.resetRect.contains(localX, localY) {
+	switch {
+	case area.resetRect.contains(localX, localY) && m.monitorResetEnabled():
 		return footerButtonMonitorReset
-	}
-	if m.monitorCloseAllEnabled() && area.closeAllRect.contains(localX, localY) {
+	case area.closeAllRect.contains(localX, localY) && m.monitorCloseAllEnabled():
 		return footerButtonMonitorCloseAll
-	}
-	if area.clearCheckRect.contains(localX, localY) && m.monitorClearCheckEnabled() {
+	case area.clearCheckRect.contains(localX, localY) && m.monitorClearCheckEnabled():
 		return footerButtonMonitorClearCheck
-	}
-	if area.newRect.contains(localX, localY) {
+	case area.newRect.contains(localX, localY):
 		return footerButtonMonitorNew
 	}
 	return footerButtonNone
@@ -937,7 +951,7 @@ func (m Model) monitorSessionDismissAt(x, y int) (string, bool) {
 	}
 	localX := x - 2
 	localY := y - dashboard.meterY - area.topHeight - area.gap + 1
-	if localY < 0 {
+	if localY < 0 || localY >= area.graphHeight || localX < 0 || localX >= metricsWidth {
 		return "", false
 	}
 	sessions, rowHeights, _ := m.monitorSessionPage(area.graphHeight)

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,6 +10,30 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/merefield/codexometer/internal/codex"
 )
+
+func TestProseLayoutsIsolateViewportsAndPrivateLinks(t *testing.T) {
+	m := Model{proseLayouts: &proseLayoutCache{}}
+	text := "See [Earlier **work**](codex://threads/" + previewID + ") and *details* below."
+	for _, theme := range []themeID{themeHacker, themeBlueSteel, themeHacker} {
+		m.theme = theme
+		for _, width := range []int{15, 80, 15} {
+			want := m.formatProseLines(text, width)
+			for range 2 {
+				got := m.proseLines(text, width)
+				if !slices.Equal(got, want) || strings.Contains(strings.Join(got, ""), threadLinkMarker) {
+					t.Fatal("stale or private prose in ordinary render", theme, width, got)
+				}
+				contextWindow(got, 1, 0, width)
+				got[0] = "changed by caller"
+			}
+			m.threadLinkHitTest = true
+			if !strings.Contains(strings.Join(m.proseLines(text, width), ""), threadLinkMarker) {
+				t.Fatal("ordinary render shadowed link hit-testing")
+			}
+			m.threadLinkHitTest = false
+		}
+	}
+}
 
 func TestSessionInlineColoursStayInTheme(t *testing.T) {
 	m := historyTestModel()

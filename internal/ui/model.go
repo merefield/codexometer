@@ -51,6 +51,7 @@ type Model struct {
 	threadLinkRequest uint64
 	threadLinkHitTest bool // Set only on a private copy used for hit-testing.
 	proseCache        *prose.Cache
+	proseLayouts      *proseLayoutCache
 	startup           startupState
 	// Only populated on a local copy during a read-only render/hit-test pass.
 	geometry                            *monitorGeometryCache
@@ -456,6 +457,7 @@ func New(fetcher Fetcher, refreshEvery time.Duration) Model {
 	}
 	model := Model{
 		proseCache:        &prose.Cache{},
+		proseLayouts:      &proseLayoutCache{},
 		startup:           startupState{pending: true},
 		resetThreshold:    80,
 		resetWarningHours: 72,
