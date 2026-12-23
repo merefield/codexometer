@@ -119,12 +119,16 @@ func (m Model) updateMonitorSelection(msg tea.Msg) (Model, tea.Msg, tea.Cmd) {
 	return m, msg, nil
 }
 
+func (m *Model) sessionSurfaceActive() bool {
+	return m.meterView == viewMonitor && m.width > 0 && m.height > 0 && !m.startup.active() &&
+		(!m.loading || len(m.snapshot.Meters()) > 0) && !m.finder.include && !m.newSession.open() &&
+		m.inspector.root == "" && m.actionReview == nil && !m.hasThreadLinkPanel() &&
+		!m.scheduleUI.open && !m.monitorQueue.open && m.monitorQueue.compact == "" &&
+		!m.monitorCommands.open && !m.suggestionsActive()
+}
+
 func (m Model) monitorSelectionPane(x, y int) (string, monitorRect) {
-	if m.meterView != viewMonitor || m.width <= 0 || m.height <= 0 || m.startup.active() ||
-		m.loading && len(m.snapshot.Meters()) == 0 || m.finder.include || m.newSession.open() ||
-		m.inspector.root != "" || m.actionReview != nil || m.hasThreadLinkPanel() ||
-		m.scheduleUI.open || m.monitorQueue.open || m.monitorQueue.compact != "" ||
-		m.monitorCommands.open || m.suggestionsActive() {
+	if !m.sessionSurfaceActive() {
 		return "", monitorRect{}
 	}
 	if id := m.monitorContextDetail; id != "" {

@@ -51,6 +51,7 @@ type Model struct {
 	threadLinkRequest uint64
 	threadLinkHitTest bool // Set only on a private copy used for hit-testing.
 	proseCache        *prose.Cache
+	proseLayouts      *proseLayoutCache
 	startup           startupState
 	// Only populated on a local copy during a read-only render/hit-test pass.
 	geometry                            *monitorGeometryCache
@@ -456,6 +457,7 @@ func New(fetcher Fetcher, refreshEvery time.Duration) Model {
 	}
 	model := Model{
 		proseCache:        &prose.Cache{},
+		proseLayouts:      &proseLayoutCache{},
 		startup:           startupState{pending: true},
 		resetThreshold:    80,
 		resetWarningHours: 72,
@@ -2641,6 +2643,11 @@ func (m *Model) syncMonitorSessions(usage codex.LiveUsageSnapshot, observedAt ti
 		session.lastActivity = update.LastActivity
 		session.agentCount = max(session.agentCount, update.AgentCount)
 		applyMonitorSessionObservation(session, update)
+		// A tool can start and finish without changing the conversation.
+		// Its disappearance must not revive an earlier send receipt.
+		if n := &m.monitorDetailSent; n.session == session.id && !n.unchanged(session) {
+			n.superseded = true
+		}
 		session.displayed = session.displayed || update.Active || update.TotalTokens > session.baseline ||
 			len(update.ModelCalls) > 0 || len(update.TurnTimings) > 0
 		if update.WorkingDirectory != "" {

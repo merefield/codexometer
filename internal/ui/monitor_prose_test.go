@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image/color"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,6 +10,51 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/merefield/codexometer/internal/codex"
 )
+
+func TestProseLayoutsIsolateViewportsAndPrivateLinks(t *testing.T) {
+	m := Model{proseLayouts: &proseLayoutCache{}}
+	text := "See [Earlier **work**](codex://threads/" + previewID + ") and *details* below."
+	for _, theme := range []themeID{themeHacker, themeBlueSteel, themeHacker} {
+		m.theme = theme
+		for _, width := range []int{15, 80, 15} {
+			want := m.formatProseLines(text, width)
+			for range 2 {
+				got := m.proseLines(text, width)
+				if !slices.Equal(got, want) || strings.Contains(strings.Join(got, ""), threadLinkMarker) {
+					t.Fatal("stale or private prose in ordinary render", theme, width, got)
+				}
+				contextWindow(got, 1, 0, width)
+				got[0] = "changed by caller"
+			}
+			m.threadLinkHitTest = true
+			if !strings.Contains(strings.Join(m.proseLines(text, width), ""), threadLinkMarker) {
+				t.Fatal("ordinary render shadowed link hit-testing")
+			}
+			m.threadLinkHitTest = false
+		}
+	}
+}
+
+func TestProseLayoutsSkipOversizedOutput(t *testing.T) {
+	m := Model{proseLayouts: &proseLayoutCache{}}
+	m.proseLines("An **ordinary** reply", 42)
+	// A narrow table repeats its styled header for each row. A plain reply
+	// wrapped to one column can also exceed the budget in slice storage alone.
+	table := "|" + strings.Repeat("**a** ", 60) + "|b|\n|---|---|\n" + strings.Repeat("|1|2|\n", 80)
+	for _, tc := range []struct {
+		text  string
+		width int
+	}{{table, 42}, {strings.Repeat("x", 4096), 1}} {
+		want := m.formatProseLines(tc.text, tc.width)
+		got := m.proseLines(tc.text, tc.width)
+		if !slices.Equal(got, want) {
+			t.Fatalf("cache budget changed the displayed text at width %d", tc.width)
+		}
+		if m.proseLayouts.next != 1 {
+			t.Fatalf("oversized layout at width %d consumed a cache slot", tc.width)
+		}
+	}
+}
 
 func TestSessionInlineColoursStayInTheme(t *testing.T) {
 	m := historyTestModel()

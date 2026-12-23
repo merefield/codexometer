@@ -2,20 +2,68 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/merefield/codexometer/internal/prose"
 )
 
+// Limit the 32 slots to 2 MiB of total source, formatted text and line headers.
+const proseLayoutSlotBytes = 64 << 10
+
+// Only formatted, sanitised assistant prose lives here. Layout, interaction
+// state and permission checks are always derived from the current session.
+type proseLayoutCache struct {
+	mu      sync.Mutex
+	entries [32]struct {
+		text  string
+		width int
+		theme themeID
+		lines []string
+	}
+	next int
+}
+
 func (m Model) proseLines(text string, width int) []string {
+	width = max(1, width)
+	c := m.proseLayouts
+	if c == nil || m.threadLinkHitTest || len(text) > 32*1024 {
+		return m.formatProseLines(text, width)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range c.entries {
+		e := &c.entries[i]
+		if e.width == width && e.theme == m.theme && e.text == text {
+			// Callers may truncate, style or append to the visible lines.
+			return slices.Clone(e.lines)
+		}
+	}
+	lines := m.formatProseLines(text, width)
+	// Narrow tables can repeat a styled header hundreds of times. Render them
+	// in full, but don't let a small input pin a huge layout in the cache.
+	remaining := proseLayoutSlotBytes - len(text) - 16*len(lines) // two words per string on 64-bit
+	for _, line := range lines {
+		remaining -= len(line)
+		if remaining < 0 {
+			return lines
+		}
+	}
+	e := &c.entries[c.next]
+	e.text, e.width, e.theme, e.lines = text, width, m.theme, slices.Clone(lines)
+	c.next = (c.next + 1) % len(c.entries)
+	return lines
+}
+
+func (m Model) formatProseLines(text string, width int) []string {
 	doc := m.proseCache.Get(text)
 	if len(doc) == 0 {
 		return sessionWebTextLines(text, width)
 	}
 	colors := paletteFor(m.theme)
-	width = max(1, width)
 	var lines []string
 	for _, b := range doc {
 		if len(b.Rows) > 0 {

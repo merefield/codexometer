@@ -64,7 +64,10 @@ func (m *Model) scrollMonitorPane(mouse tea.Mouse) bool {
 		m.monitorQueue.compact != "" {
 		return false
 	}
+	// Wheel handling mutates the model. Never leave this pass's rectangles
+	// on it for the next click, especially after a resize or layout change.
 	m.geometry = &monitorGeometryCache{}
+	defer func() { m.geometry = nil }()
 	g := m.monitorDashboardLayout()
 	x, y := mouse.X-2, mouse.Y-g.meterY
 	if m.monitorContextDetail != "" && !m.contextTargetHidden() {
@@ -109,8 +112,7 @@ func (m *Model) scrollPartialContext(pane monitorContextPane, meterY, delta int)
 	case hasWorkingCommand(s.preview):
 		total = len(m.partialWorkingLines(s.preview, width, rows, true, true))
 	default:
-		lines, _ := m.splitContextLines(s, width)
-		total = len(lines)
+		total = len(m.splitContextLines(s, width))
 	}
 	offset, _ := m.partialContextScroll(s)
 	start, _ := viewportRange(total, rows, offset)

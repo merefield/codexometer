@@ -401,6 +401,7 @@ type monitorGeometryCache struct {
 	areas           map[[2]int]monitorGeometry
 	baseDashboard   *dashboardGeometry
 	dashboard       *dashboardGeometry
+	page            monitorPage
 	detailControls  monitorSizedCache[detailControlLayout]
 	approvalButtons monitorSizedCache[[]monitorApprovalButton]
 }

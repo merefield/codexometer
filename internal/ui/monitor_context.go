@@ -158,17 +158,21 @@ func (m Model) renderMonitorContextRow(width, height int, metrics string, s moni
 	// Keep the preview compact while letting its text scroll independently.
 	textRows := min(contentRows, 2)
 	scroll, scrolled := m.partialContextScroll(s)
-	lines, isProse := m.splitContextLines(s, inner)
-	if hasWorkingCommand(s.preview) {
+	var lines []string
+	working := hasWorkingCommand(s.preview)
+	if working {
 		lines = m.partialWorkingLines(s.preview, inner, contentRows, true, scrolled)
 		textRows = contentRows
+	} else {
+		lines = m.splitContextLines(s, inner)
 	}
 	lines, _ = contextWindow(lines, textRows, scroll, inner)
-	if !hasWorkingCommand(s.preview) && contentRows > textRows && s.preview.Source != "" {
+	if !working && contentRows > textRows && s.preview.Source != "" {
 		lines = append(lines, terminalLabel(s.preview.Source)+" // "+shortSessionID(s.preview.ThreadID)+" // "+contextAge(s.preview))
 	}
+	style := colors.label().Bold(!s.prosePreview())
 	for i := range lines {
-		lines[i] = colors.label().Bold(!isProse).Render(ansi.Truncate(lines[i], inner, ""))
+		lines[i] = style.Render(ansi.Truncate(lines[i], inner, ""))
 	}
 	if dots != "" {
 		for len(lines) < bodyRows-1 {
@@ -184,7 +188,11 @@ func (m Model) renderMonitorContextRow(width, height int, metrics string, s moni
 	return join(panel)
 }
 
-func (m Model) splitContextLines(s monitorSession, inner int) ([]string, bool) {
+func (s monitorSession) prosePreview() bool {
+	return s.preview.Text != "" && s.preview.Text == s.preview.AssistantProse()
+}
+
+func (m Model) splitContextLines(s monitorSession, inner int) []string {
 	text := codex.SanitizeSessionContext(s.preview.Text)
 	if text == "" {
 		text = codex.SanitizeSessionContext(s.preview.CurrentTask)
@@ -196,14 +204,13 @@ func (m Model) splitContextLines(s monitorSession, inner int) ([]string, bool) {
 		text = m.emptyContextLabel(s)
 	}
 	wrap := sessionWebTextLines
-	isProse := s.preview.AssistantProse() != "" && s.preview.Text == s.preview.AssistantProse()
-	if isProse {
+	if s.prosePreview() {
 		wrap = m.proseLines
 	}
 	if s.preview.Kind == codex.SessionContextApproval {
 		wrap = sessionWebLiteralTextLines
 	}
-	return wrap(text, inner), isProse
+	return wrap(text, inner)
 }
 
 func (m Model) monitorSplitContextBody(s monitorSession, width, rows int) (int, string) {
@@ -445,6 +452,16 @@ func (m Model) monitorContextAtInPass(x, y int) string {
 	if hit := m.monitorAttentionAt(x, y); hit != "" {
 		return hit
 	}
+	g := m.monitorDashboardLayout()
+	if m.monitorContextDetail == "" || m.contextTargetHidden() {
+		a := m.monitorArea(g.contentWidth, g.meterHeight)
+		if y < g.meterY+a.topHeight+a.gap-1 {
+			if y == g.meterY {
+				return m.monitorNavigationHit(a.readoutWidth, "", false, x-2, 0)
+			}
+			return ""
+		}
+	}
 	if id := m.compactFollowupAt(x, y); id != "" {
 		return "followups:" + id
 	}
@@ -457,7 +474,6 @@ func (m Model) monitorContextAtInPass(x, y int) string {
 		}
 		return "schedule:disabled"
 	}
-	g := m.monitorDashboardLayout()
 	x -= 2
 	y -= g.meterY
 	if hit := m.monitorCopyAt(x, y); hit != "" {
@@ -499,9 +515,6 @@ func (m Model) monitorContextAtInPass(x, y int) string {
 		return ""
 	}
 	a := m.monitorArea(g.contentWidth, g.meterHeight)
-	if hit := m.monitorNavigationHit(a.readoutWidth, "", false, x, y); hit != "" {
-		return hit
-	}
 	if hit := m.expandedContextAt(x, y); hit != "" {
 		return hit
 	}
@@ -509,6 +522,10 @@ func (m Model) monitorContextAtInPass(x, y int) string {
 	rowY := a.topHeight + a.gap - 1
 	mw, rightWidth, _ := monitorSessionColumnWidths(a.width)
 	for i, s := range sessions {
+		if y < rowY || y >= rowY+heights[i] {
+			rowY += heights[i]
+			continue
+		}
 		badge := m.renderMonitorSessionBadge(s, max(mw-4, 1), paletteFor(m.theme))
 		if badge != "" && y == rowY+1 && x >= 2 && x < 2+lipgloss.Width(badge) && x < mw-2 {
 			if m.sessionTriggerStatus(s) {
@@ -542,13 +559,13 @@ func (m Model) monitorContextAtInPass(x, y int) string {
 		}
 		// Controls above take priority; the rest of this row's detail/graph
 		// surface adjusts only this session, including when it is not selected.
-		if x >= mw+1 && x < mw+1+rightWidth && y >= rowY && y < rowY+heights[i] {
+		if x >= mw+1 && x < mw+1+rightWidth {
 			if x-(mw+1) < rightWidth/2 {
 				return "less:" + s.id
 			}
 			return "more:" + s.id
 		}
-		rowY += heights[i]
+		return ""
 	}
 	return ""
 }

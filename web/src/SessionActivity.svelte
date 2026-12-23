@@ -29,6 +29,11 @@
   .wave {
     margin-right: 1ch;
   }
+  .wave,
+  strong,
+  .subject {
+    flex: none;
+  }
   i {
     display: inline-block;
     font-style: normal;
@@ -51,6 +56,9 @@
   .message {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  strong {
+    max-width: calc(100% - 4ch);
   }
   .subject {
     max-width: 36%;

@@ -697,7 +697,9 @@ func startUI(fetcher ui.Fetcher, refresh time.Duration, inline bool, resetThresh
 	model.SetResetThreshold(resetThreshold)
 	model.SetResetWarningHours(resetWarningHours)
 	model.SetConfirmationMode(mode)
-	finalModel, runErr := tea.NewProgram(model, terminalProgramOptions(os.Environ(), appleTerminalSupportsTrueColor())...).Run()
+	options := terminalProgramOptions(os.Environ(), appleTerminalSupportsTrueColor())
+	options = append(options, tea.WithFilter(ui.SessionMouseFilter()))
+	finalModel, runErr := tea.NewProgram(model, options...).Run()
 	if final, ok := finalModel.(ui.Model); ok {
 		final.CancelQuotaWork()
 	}
