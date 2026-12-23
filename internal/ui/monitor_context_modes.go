@@ -245,8 +245,8 @@ func (m Model) expandedDocument(width int, s monitorSession, rows int) []string 
 		return []string{ansi.Truncate(m.emptyContextLabel(s), inner, "…")}
 	}
 	source := terminalLabel(s.preview.ThreadID) + " // " + terminalLabel(s.preview.Source)
-	if rows > 0 && s.preview.Text != "" && (s.preview.Kind == codex.SessionContextReply || s.preview.Kind == codex.SessionContextActivity) &&
-		(rows == 1 || ansi.StringWidth(source) > (rows-1)*inner) {
+	conversation := s.preview.Kind == codex.SessionContextReply || s.preview.Kind == codex.SessionContextActivity || s.preview.Kind == codex.SessionContextNone
+	if rows > 0 && conversation && (rows == 1 || ansi.StringWidth(source) > (rows-1)*inner) {
 		return m.splitContextLines(s, inner)
 	}
 	header := source
@@ -259,10 +259,13 @@ func (m Model) expandedDocument(width int, s monitorSession, rows int) []string 
 		}
 		header += "\n"
 	}
-	if s.prosePreview() {
-		body := m.proseLines(sanitize(s.preview.Text), inner)
+	if conversation && s.preview.Text != "" {
+		body := m.splitContextLines(s, inner)
 		prefix := wrap(header, inner)
-		if rows > 0 && header != source && s.preview.Kind == codex.SessionContextReply && !s.preview.Streaming && len(prefix)+len(body) > rows {
+		// Task and guidance must leave at least one line of live text. For a
+		// finished reply, prefer the whole answer over that extra context.
+		complete := s.preview.Kind == codex.SessionContextReply && !s.preview.Streaming
+		if rows > 0 && header != source && (len(prefix) >= rows || complete && len(prefix)+len(body) > rows) {
 			prefix = wrap(source, inner)
 		}
 		return append(prefix, body...)

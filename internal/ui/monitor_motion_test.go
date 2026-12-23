@@ -70,6 +70,36 @@ func TestBusySessionsPrioritiseReadableReplies(t *testing.T) {
 	}
 }
 
+func TestBusySessionsKeepLiveTextAsRowsGrow(t *testing.T) {
+	m, _ := busySessionList()
+	s := m.monitorSessionData[1] // Working, including the activity animation when it fits.
+	for _, preview := range []codex.SessionContext{
+		{Kind: codex.SessionContextReply, Text: "Live reply", Streaming: true},
+		{Kind: codex.SessionContextActivity, Text: "Live reply", Activity: codex.SessionActivity{Prose: "Live reply"}},
+		{Kind: codex.SessionContextActivity, Text: "Live reply"},
+		{Kind: codex.SessionContextNone},
+	} {
+		preview.ThreadID, preview.Source = s.id, "LIVE"
+		preview.CurrentTask, preview.LatestGuidance = "Build", "Check"
+		s.preview = preview
+		want := preview.Text
+		if want == "" {
+			want = preview.CurrentTask
+		}
+		for _, width := range []int{34, 85} {
+			for height := 3; height <= 11; height++ {
+				view := ansi.Strip(m.renderExpandedContext(width, height, s, paletteFor(m.theme)))
+				if !strings.Contains(view, want) {
+					t.Fatalf("kind %d at %dx%d lost %q:\n%s", preview.Kind, width, height, want, view)
+				}
+				if height == 11 && (!strings.Contains(view, preview.LatestGuidance) || !strings.Contains(view, preview.CurrentTask)) {
+					t.Fatalf("task or guidance did not return:\n%s", view)
+				}
+			}
+		}
+	}
+}
+
 func TestSessionHoverBurstAndClearCheck(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, target := busySessionList()
