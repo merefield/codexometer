@@ -11,6 +11,9 @@ import (
 	"github.com/merefield/codexometer/internal/prose"
 )
 
+// Limit the 32 slots to 2 MiB of total source, formatted text and line headers.
+const proseLayoutSlotBytes = 64 << 10
+
 // Only formatted, sanitised assistant prose lives here. Layout, interaction
 // state and permission checks are always derived from the current session.
 type proseLayoutCache struct {
@@ -40,6 +43,15 @@ func (m Model) proseLines(text string, width int) []string {
 		}
 	}
 	lines := m.formatProseLines(text, width)
+	// Narrow tables can repeat a styled header hundreds of times. Render them
+	// in full, but don't let a small input pin a huge layout in the cache.
+	remaining := proseLayoutSlotBytes - len(text) - 16*len(lines) // two words per string on 64-bit
+	for _, line := range lines {
+		remaining -= len(line)
+		if remaining < 0 {
+			return lines
+		}
+	}
 	e := &c.entries[c.next]
 	e.text, e.width, e.theme, e.lines = text, width, m.theme, slices.Clone(lines)
 	c.next = (c.next + 1) % len(c.entries)

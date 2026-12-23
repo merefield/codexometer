@@ -35,6 +35,27 @@ func TestProseLayoutsIsolateViewportsAndPrivateLinks(t *testing.T) {
 	}
 }
 
+func TestProseLayoutsSkipOversizedOutput(t *testing.T) {
+	m := Model{proseLayouts: &proseLayoutCache{}}
+	m.proseLines("An **ordinary** reply", 42)
+	// A narrow table repeats its styled header for each row. A plain reply
+	// wrapped to one column can also exceed the budget in slice storage alone.
+	table := "|" + strings.Repeat("**a** ", 60) + "|b|\n|---|---|\n" + strings.Repeat("|1|2|\n", 80)
+	for _, tc := range []struct {
+		text  string
+		width int
+	}{{table, 42}, {strings.Repeat("x", 4096), 1}} {
+		want := m.formatProseLines(tc.text, tc.width)
+		got := m.proseLines(tc.text, tc.width)
+		if !slices.Equal(got, want) {
+			t.Fatalf("cache budget changed the displayed text at width %d", tc.width)
+		}
+		if m.proseLayouts.next != 1 {
+			t.Fatalf("oversized layout at width %d consumed a cache slot", tc.width)
+		}
+	}
+}
+
 func TestSessionInlineColoursStayInTheme(t *testing.T) {
 	m := historyTestModel()
 	m.width, m.height = 120, 42
