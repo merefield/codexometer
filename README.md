@@ -2630,7 +2630,7 @@ Failed or ambiguous sends are not automatically retried.
 In full Sessions detail only, successful **Text sent ...** and **Decision sent ...**
 notices use a subtle dot wave until the session context or attention state changes.
 Fast activity updates retain the sent wording for at least three seconds before
-switching to dots alone; new stop or attention-needed states take priority.
+switching to the live activity line; new stop or attention-needed states take priority.
 After new context arrives, the wave continues on its own while the session is
 observed as working with no attention flag. Recent activity alone is not enough:
 the reader must observe a working shared-server thread or a live local writer
@@ -2646,6 +2646,28 @@ also show the same activity dots at the bottom left, independently for each
 session. Short boxes prioritise readable context and approval controls; the
 compact view omits the dots when fewer than three body rows fit. Sent-message
 acknowledgement animations remain confined to full detail.
+
+**Live activity:** in terminal session panes and the browser (including
+read-only mode), a connected shared app-server can tell you what the dots
+mean. For example:
+
+    ·●· PLAN // ■■▣□□ // STEP 3/5 // Running regression tests
+    ·●· MCP // warehouse.query // Scanning 12 of 30 partitions
+
+Only one line appears at a time. A retry or context compaction takes
+precedence over tool activity, then the current plan step. The squares mark
+completed, current and pending steps, **not** a percentage of time or effort.
+Agent waits count the agents Codex is waiting for, not all linked agents.
+Searches and image generation appear while their calls are active. Narrow
+panes drop optional fields before shortening the message.
+
+[MCP progress](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/app-server/README.md#mcp-task-progress)
+requires Codex 0.180.0+ and a tool that reports it. The latest message replaces
+the previous one in place. If calls overlap, the most recently updated active
+call is shown; finishing it reveals any other active call. Tool text such as
+“Waiting for input” is informational. Only a real request enables an action.
+These messages are not part of the reply, Copy payload or saved history. With
+no live detail the terminal falls back to its usual dots.
 
 Full approval reviews use a separate **65,536-character** budget, so longer commands and justifications retain their complete text and decision buttons. Ordinary telemetry excerpts remain limited to 4,096 characters. Requests exceeding the approval budget still require Codex; the reason stays pinned below the scrolling Detail text. **Home/End** jump to the first/last Detail line. Approval controls stay fixed while the review scrolls. Tabs, leading/trailing whitespace and Windows line endings do not disable approval buttons; display formatting preserves the original command and directory used for the decision.
 
