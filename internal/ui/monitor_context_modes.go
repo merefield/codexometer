@@ -31,7 +31,7 @@ func (m Model) initialMonitorContextTarget() string {
 		if s.id == m.monitorSelectedID {
 			return s.id
 		}
-		if s.preview.Text == "" && s.preview.CurrentTask == "" && s.preview.LatestGuidance == "" {
+		if !s.hasConversation() && s.progress.Kind == "" {
 			continue
 		}
 		if first == "" {
@@ -234,8 +234,8 @@ func (m Model) expandedContextLines(width int, s monitorSession) []string {
 		}
 		return lines
 	}
-	if s.preview.Text == "" && s.preview.CurrentTask == "" && s.preview.LatestGuidance == "" {
-		return []string{i18n.Text("NO CONTEXT")}
+	if !s.hasConversation() {
+		return []string{ansi.Truncate(m.emptyContextLabel(s), max(width-4, 1), "…")}
 	}
 	header := terminalLabel(s.preview.ThreadID) + " // " + terminalLabel(s.preview.Source)
 	if s.preview.CurrentTask != "" || s.preview.LatestGuidance != "" {
@@ -295,7 +295,7 @@ func (m Model) renderExpandedContext(width, height int, s monitorSession, colors
 	}
 	if dots := m.sessionActivityDots(s); n == 0 && dots != "" && height >= 5 && width >= 7 {
 		n = 1
-		controls = colors.label().Render(dots)
+		controls = m.renderActivity(s, width-4, colors)
 	}
 	if s.id == m.monitorContextTarget() {
 		if queueRows := m.monitorQueueRows(width, height, n); queueRows > 0 {
@@ -341,7 +341,7 @@ func (m Model) renderExpandedContext(width, height int, s monitorSession, colors
 		lines = append(lines, controls)
 	}
 	action := m.renderMonitorNavigationButtons(m.expandedContextNavigation(width, height, s), colors.header(), colors)
-	return frameSizedWithActions(width, max(height-2, 1), contextTitle(s.preview), action, m.renderMonitorCopy(width, s.id, colors), strings.Join(lines, "\n"), colors.primary, colors)
+	return frameSizedWithActions(width, max(height-2, 1), m.rowContextTitle(s), action, m.renderMonitorCopy(width, s.id, colors), strings.Join(lines, "\n"), colors.primary, colors)
 }
 
 func (m Model) expandedContextText(width, textRows int, s monitorSession, composer, scrolled bool) []string {

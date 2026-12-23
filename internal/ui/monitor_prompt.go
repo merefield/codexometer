@@ -301,7 +301,12 @@ func (m Model) renderMonitorPrompt(width, height int, colors palette) string {
 	// Keep this row unstyled so the frame paints the normal dark background.
 	body := "\n" + strings.Join(inputLines, "\n") + "\n" + footer
 	if header != "" {
-		body = colors.label().Render(ansi.Truncate(header, max(width-4, 1), "…")) + "\n" + body
+		if s, ok := m.contextDetailSession(); ok && len(o.Questions) == 0 {
+			header = m.renderActivity(s, width-4, colors)
+		} else {
+			header = colors.label().Render(ansi.Truncate(header, max(width-4, 1), "…"))
+		}
+		body = header + "\n" + body
 	}
 	return body
 }

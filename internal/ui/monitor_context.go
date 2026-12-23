@@ -59,6 +59,24 @@ func contextTaskTitle(c codex.SessionContext) string {
 	return i18n.Text("CURRENT TASK")
 }
 
+func (s monitorSession) hasConversation() bool {
+	return s.preview.HasDisplayText() || s.preview.CurrentTask != "" || s.preview.LatestGuidance != ""
+}
+
+func (m Model) rowContextTitle(s monitorSession) string {
+	if !s.hasConversation() && s.progress.Kind != "" && m.sessionObservedWorking(s) {
+		return i18n.Text("LAST ACTIVITY")
+	}
+	return contextTitle(s.preview)
+}
+
+func (m Model) emptyContextLabel(s monitorSession) string {
+	if s.progress.Kind != "" && m.sessionObservedWorking(s) {
+		return "LIVE // " + shortSessionID(s.id)
+	}
+	return i18n.Text("NO CONTEXT")
+}
+
 func (m Model) monitorCycleLabel(widths ...int) string {
 	g := m.monitorDashboardLayout()
 	width := m.monitorArea(g.contentWidth, g.meterHeight).readoutWidth
@@ -146,7 +164,7 @@ func (m Model) renderMonitorContextRow(width, height int, metrics string, s moni
 		textRows = contentRows
 	}
 	lines, _ = contextWindow(lines, textRows, scroll, inner)
-	if !hasWorkingCommand(s.preview) && contentRows > textRows {
+	if !hasWorkingCommand(s.preview) && contentRows > textRows && s.preview.Source != "" {
 		lines = append(lines, terminalLabel(s.preview.Source)+" // "+shortSessionID(s.preview.ThreadID)+" // "+contextAge(s.preview))
 	}
 	for i := range lines {
@@ -156,13 +174,13 @@ func (m Model) renderMonitorContextRow(width, height int, metrics string, s moni
 		for len(lines) < bodyRows-1 {
 			lines = append(lines, "")
 		}
-		lines = append(lines, colors.label().Render(dots))
+		lines = append(lines, m.renderActivity(s, inner, colors))
 	}
 	action := ""
 	if gw == 0 {
 		action = m.renderMonitorNavigation(cw, s.id, false, colors)
 	}
-	panel := frameSizedWithActions(cw, max(height-2, 1), contextTitle(s.preview), action, m.renderMonitorCopy(cw, s.id, colors), strings.Join(lines, "\n"), colors.primary, colors)
+	panel := frameSizedWithActions(cw, max(height-2, 1), m.rowContextTitle(s), action, m.renderMonitorCopy(cw, s.id, colors), strings.Join(lines, "\n"), colors.primary, colors)
 	return join(panel)
 }
 
@@ -175,7 +193,7 @@ func (m Model) splitContextLines(s monitorSession, inner int) ([]string, bool) {
 		text = codex.SanitizeSessionContext(s.preview.LatestGuidance)
 	}
 	if text == "" {
-		text = i18n.Text("NO CONTEXT")
+		text = m.emptyContextLabel(s)
 	}
 	wrap := sessionWebTextLines
 	isProse := s.preview.AssistantProse() != "" && s.preview.Text == s.preview.AssistantProse()
@@ -295,7 +313,7 @@ func monitorContextBodyLayout(height, controls int) (textRows, gap, controlY int
 
 func (m *Model) openMonitorContext(id string) {
 	for _, s := range m.monitorSessionData {
-		if s.id == id && (s.preview.Text != "" || s.preview.CurrentTask != "" || s.preview.LatestGuidance != "" || s.preview.Kind == codex.SessionContextApproval || m.hasSessionProfile(s) || id == m.monitorContextExpanded) && m.monitorSessionVisible(s) {
+		if s.id == id && (s.hasConversation() || s.progress.Kind != "" || s.preview.Kind == codex.SessionContextApproval || m.hasSessionProfile(s) || id == m.monitorContextExpanded) && m.monitorSessionVisible(s) {
 			m.setRowContext(id, contextFull)
 			m.monitorReadIntent = id
 			return

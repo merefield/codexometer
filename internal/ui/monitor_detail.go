@@ -79,13 +79,13 @@ func (m Model) contextDetailDocument(width int) []detailLine {
 		return doc
 	}
 	assessment := s.preview.ReviewAssessment()
-	if assessment == nil && s.preview.Text == "" && s.preview.CurrentTask == "" && s.preview.LatestGuidance == "" {
+	if assessment == nil && !s.hasConversation() {
 		identity := terminalLabel(s.id) + " // " + terminalLabel(s.workingDirectory)
 		var lines []detailLine
 		for _, line := range strings.Split(ansi.Hardwrap(identity, width, true), "\n") {
 			lines = append(lines, detailLine{ansi.Truncate(line, width, ""), "metadata"})
 		}
-		lines = append(lines, detailLine{i18n.Text("NO CONTEXT"), "metadata"})
+		lines = append(lines, detailLine{ansi.Truncate(m.emptyContextLabel(s), width, "…"), "metadata"})
 		if notice := codex.SanitizeSessionContext(m.quota.notices[s.id]); notice != "" {
 			for _, line := range strings.Split(ansi.Hardwrap(notice, width, true), "\n") {
 				lines = append(lines, detailLine{ansi.Truncate(line, width, ""), "warning"})
