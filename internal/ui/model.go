@@ -2641,6 +2641,11 @@ func (m *Model) syncMonitorSessions(usage codex.LiveUsageSnapshot, observedAt ti
 		session.lastActivity = update.LastActivity
 		session.agentCount = max(session.agentCount, update.AgentCount)
 		applyMonitorSessionObservation(session, update)
+		// A tool can start and finish without changing the conversation.
+		// Its disappearance must not revive an earlier send receipt.
+		if n := &m.monitorDetailSent; n.session == session.id && !n.unchanged(session) {
+			n.superseded = true
+		}
 		session.displayed = session.displayed || update.Active || update.TotalTokens > session.baseline ||
 			len(update.ModelCalls) > 0 || len(update.TurnTimings) > 0
 		if update.WorkingDirectory != "" {

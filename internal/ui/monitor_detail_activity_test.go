@@ -50,6 +50,38 @@ func TestDetailSentWaveLifecycle(t *testing.T) {
 	}
 }
 
+func TestToolCompletionDoesNotReviveSentReceipt(t *testing.T) {
+	for _, notice := range []string{"Text sent ...", "Decision sent ..."} {
+		m := contextTestModel()
+		m.setRowContext("root-one", contextFull)
+		m.recordDetailSent(i18n.Text(notice))
+		until := m.monitorDetailSent.visibleUntil
+		row := codex.LiveUsageSession{ID: "root-one", Active: true, Working: true, Context: m.monitorSessionData[0].preview}
+		other := codex.LiveUsageSession{ID: "root-two", Active: true, Working: true, Progress: codex.SessionProgress{Kind: "SEARCH"}}
+		observe := func() {
+			m.syncMonitorSessions(codex.LiveUsageSnapshot{Sessions: []codex.LiveUsageSession{row, other}}, time.Now())
+		}
+		observe()
+		if !strings.Contains(m.detailFeedbackAt(until), "sent") {
+			t.Fatal("unrelated activity retired the receipt")
+		}
+		row.Progress = codex.SessionProgress{Kind: "MCP", Message: "Reading records"}
+		observe()
+		row.Progress = codex.SessionProgress{}
+		observe()
+		if !strings.Contains(m.detailFeedbackAt(until.Add(-time.Nanosecond)), "sent") {
+			t.Fatal("short activity cut the acknowledgement short")
+		}
+		if got := m.detailFeedbackAt(until); got != monitorDotWave(m.phase) {
+			t.Fatalf("completed tool revived a receipt: %q", got)
+		}
+		m.monitorError = "offline"
+		if got := m.detailFeedbackAt(until); got != "" {
+			t.Fatalf("disconnect revived a receipt: %q", got)
+		}
+	}
+}
+
 func TestDetailWaveScrollReachesEnd(t *testing.T) {
 	m := contextTestModel()
 	m.monitorContextDetail = "root-one"

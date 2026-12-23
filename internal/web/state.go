@@ -373,8 +373,12 @@ func (s *store) live(l codex.LiveUsageSnapshot, err error, now time.Time) {
 				doc = s.proseCache.Get(codex.SanitizeSessionContext(message))
 			}
 			var progress *statusline.ActivityLine
+			source := row.Context.Source
 			if row.Active && sessionStatus(row) == "WORKING" {
 				progress = statusline.Activity(row.Progress)
+				if progress != nil && source == "" {
+					source = "LIVE"
+				}
 			}
 			s.state.Sessions = append(s.state.Sessions, session{
 				Progress: progress,
@@ -385,11 +389,11 @@ func (s *store) live(l codex.LiveUsageSnapshot, err error, now time.Time) {
 				MCPTool:        mcpTool,
 				Goal:           projectGoal(row.Goal),
 				ID:             row.ID, Name: codex.SanitizeSessionContext(row.Name), Directory: codex.SessionDirectoryDisplay(row.WorkingDirectory), Tokens: row.TotalTokens, Agents: row.AgentCount,
-				StatusLine: statusline.Values(statusline.Data{Model: row.ModelSettings.Model, Effort: row.ModelSettings.ReasoningEffort, Speed: row.ModelSettings.ServiceTier, Directory: row.WorkingDirectory, Name: row.Name, ID: row.ID, State: sessionStatus(row), Source: row.Context.Source, Tokens: row.TotalTokens, Agents: row.AgentCount}),
+				StatusLine: statusline.Values(statusline.Data{Model: row.ModelSettings.Model, Effort: row.ModelSettings.ReasoningEffort, Speed: row.ModelSettings.ServiceTier, Directory: row.WorkingDirectory, Name: row.Name, ID: row.ID, State: sessionStatus(row), Source: source, Tokens: row.TotalTokens, Agents: row.AgentCount}),
 				Status:     sessionStatus(row), ContextKind: contextKind(row.Context.Kind), Text: text,
 				Failed:                row.Attention == codex.SessionAttentionError,
 				RequiredHumanApproval: row.Context.RequiredHumanApproval,
-				Command:               row.Context.CommandDetails.Command, Source: row.Context.Source, Activity: row.LastActivity,
+				Command:               row.Context.CommandDetails.Command, Source: source, Activity: row.LastActivity,
 				WorkingCommand: activity.Command, CommandStatus: activity.CommandStatus,
 				CommandTiming:   activity.CommandTiming(now),
 				ApprovalContext: approvalContext,

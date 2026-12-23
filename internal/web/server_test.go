@@ -346,6 +346,12 @@ func TestLiveActivityProjection(t *testing.T) {
 		}
 		if got := publish(nil); got.Progress == nil || got.Progress.Message != "Reading records" || got.Text != "" || got.MCPTool != nil || got.Command != "" {
 			t.Fatal(got)
+		} else if got.Source != "LIVE" || got.StatusLine["source"] != "LIVE" {
+			t.Fatal("progress-only session lost its live source", got)
+		}
+		row.Context = codex.SessionContext{Kind: codex.SessionContextActivity, Source: "LOCAL", Text: "Local commentary"}
+		if got := publish(nil); got.Source != "LOCAL" || got.StatusLine["source"] != "LOCAL" {
+			t.Fatal("live activity relabelled local context", got)
 		}
 		row.Attention = codex.SessionAttentionApproval
 		if got := publish(nil); got.Progress != nil || got.Status != "APPROVAL NEEDED" {

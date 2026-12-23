@@ -16,6 +16,11 @@ type detailSentState struct {
 	text         string
 	attention    codex.SessionAttention
 	visibleUntil time.Time
+	superseded   bool
+}
+
+func (n detailSentState) unchanged(s *monitorSession) bool {
+	return !n.superseded && s.progress.Kind == "" && n.attention == s.attention && n.preview == s.preview
 }
 
 func (m *Model) recordDetailSent(text string) {
@@ -23,7 +28,10 @@ func (m *Model) recordDetailSent(text string) {
 		return
 	}
 	if s, ok := m.contextDetailSession(); ok {
-		m.monitorDetailSent = detailSentState{session: s.id, preview: s.preview, text: text, attention: s.attention, visibleUntil: time.Now().Add(3 * time.Second)}
+		m.monitorDetailSent = detailSentState{
+			session: s.id, preview: s.preview, text: text, attention: s.attention,
+			visibleUntil: time.Now().Add(3 * time.Second), superseded: s.progress.Kind != "",
+		}
 	}
 }
 
@@ -46,7 +54,7 @@ func (m Model) detailFeedbackAt(now time.Time) string {
 	}
 	s, ok := m.contextDetailSession()
 	n := m.monitorDetailSent
-	if ok && n.session == s.id && (n.preview == s.preview || now.Before(n.visibleUntil)) {
+	if ok && n.session == s.id && (now.Before(n.visibleUntil) || n.unchanged(&s)) {
 		return n.text
 	}
 	return ""
@@ -62,10 +70,9 @@ func (m Model) detailActivityAt(now time.Time) string {
 		return ""
 	}
 	if n := m.monitorDetailSent; n.session == s.id && n.text != "" {
-		unchanged := n.preview == s.preview && n.attention == s.attention && s.progress.Kind == ""
 		// Keep the acknowledgement readable through fast activity updates,
 		// but never postpone a fresh stop or attention-needed state.
-		if unchanged || now.Before(n.visibleUntil) {
+		if now.Before(n.visibleUntil) || n.unchanged(&s) {
 			return strings.TrimSuffix(n.text, "...") + wave
 		}
 	}

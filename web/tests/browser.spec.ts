@@ -499,6 +499,17 @@ test('live activity replaces one literal line, never the reply or approval', asy
   );
   await expect(line.locator('em')).toHaveCount(0);
   await expect(page.getByText('No session context available.')).toHaveCount(0);
+  const expectReadableLabel = async () => {
+    const label = line.locator('strong');
+    await expect(label).toBeVisible();
+    expect(await label.evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(
+      true,
+    );
+  };
+  session.progress.message = 'Reading records '.repeat(15).trim();
+  await update();
+  await expect(line).toContainText(session.progress.message);
+  await expectReadableLabel();
   await page.getByRole('link', { name: 'WORKING', exact: true }).click();
   await expect(page.locator('.detail-context .activity')).toContainText(
     'warehouse.query',
@@ -510,10 +521,13 @@ test('live activity replaces one literal line, never the reply or approval', asy
   await expect(line).not.toContainText('Scanning');
   await expect(page.getByText(session.text, { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 360, height: 740 });
+  session.progress.label = 'PLAN';
+  session.progress.subject = 'STEP 3/5';
   session.progress.message = '測試'.repeat(120);
   await update();
   await expect(line).toContainText(session.progress.message);
   await expect(line.locator('.subject')).toBeHidden();
+  await expectReadableLabel();
   expect(
     await line.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
