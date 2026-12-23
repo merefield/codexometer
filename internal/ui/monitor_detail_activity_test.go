@@ -136,6 +136,77 @@ func TestWorkingSignalReachesMonitor(t *testing.T) {
 	}
 }
 
+func TestLiveActivityFitsWaveRow(t *testing.T) {
+	m := contextTestModel()
+	colors := paletteFor(m.theme)
+	s := &m.monitorSessionData[0]
+	s.progress = codex.SessionProgress{Kind: "MCP", Tool: "warehouse.query", Message: "Fetching page 3", More: 1}
+	line := func(w int) string { return ansi.Strip(m.renderActivity(*s, w, colors)) }
+	if got := line(100); got != "●·· MCP // warehouse.query // Fetching page 3 // +1 RUNNING" {
+		t.Fatal(got)
+	}
+	if got := line(27); got != "●·· MCP // Fetching page 3" {
+		t.Fatal(got)
+	}
+	s.progress.Message = strings.Repeat("試験", 100)
+	for width := 3; width <= 120; width++ {
+		if got := line(width); ansi.StringWidth(got) > width || strings.Contains(got, "\n") {
+			t.Fatal(width, got)
+		}
+	}
+	s.progress = codex.SessionProgress{Kind: "PLAN", Steps: "■▣□", Step: 2, Total: 3, Message: "Review"}
+	if got := line(100); got != "●·· PLAN // ■▣□ // STEP 2/3 // Review" {
+		t.Fatal(got)
+	}
+	s.preview = codex.SessionContext{}
+	for _, mode := range []int{contextSplit, contextWide, contextFull} {
+		m.setRowContext(s.id, mode)
+		view := ansi.Strip(m.render())
+		if strings.Count(view, "●·· PLAN") != 1 || strings.Contains(view, "NO CONTEXT") {
+			t.Fatalf("mode %d: %s", mode, view)
+		}
+	}
+	m.recordDetailSent(i18n.Text("Text sent ..."))
+	if got := ansi.Strip(m.render()); !strings.Contains(got, "Text sent") || strings.Contains(got, "●·· PLAN") {
+		t.Fatal(got)
+	}
+	m.monitorDetailSent.visibleUntil = time.Now().Add(-time.Second)
+	if !strings.Contains(ansi.Strip(m.render()), "●·· PLAN") {
+		t.Fatal("progress hidden by old receipt")
+	}
+}
+
+func TestLiveActivityLeavesQueueAndComposerInPlace(t *testing.T) {
+	for _, inline := range []bool{true, false} {
+		m, _ := queueTestModel(inline)
+		for _, width := range []int{80, 160} {
+			m.width = width
+			s := &m.monitorSessionData[0]
+			s.progress = codex.SessionProgress{}
+			before := strings.Split(ansi.Strip(m.render()), "\n")
+			s.progress = codex.SessionProgress{Kind: "MCP", Tool: "github.search", Message: strings.Repeat("searching ", 25)}
+			after := strings.Split(ansi.Strip(m.render()), "\n")
+			if len(before) != len(after) {
+				t.Fatal("new row added")
+			}
+			found := false
+			for i, row := range before {
+				if strings.Contains(row, monitorDotWave(m.phase)) {
+					found = true
+					if !strings.Contains(after[i], "MCP // searching") || !strings.Contains(after[i+1], "FOLLOW-UPS") {
+						t.Fatal(after[i])
+					}
+				} else if row != after[i] {
+					t.Fatalf("displaced row %d: %q vs %q", i, row, after[i])
+				}
+			}
+			if !found {
+				t.Fatal("missing wave")
+			}
+		}
+	}
+}
+
 func TestSuppressedActivityKeepsPlainAcknowledgement(t *testing.T) {
 	t.Run("prompt footer", func(t *testing.T) {
 		m, _ := promptTestModel()

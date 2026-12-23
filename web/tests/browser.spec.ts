@@ -454,6 +454,84 @@ test('live detail separates the task and guidance from streamed replies', async 
   ).toHaveCount(0);
 });
 
+test('live activity replaces one literal line, never the reply or approval', async ({
+  page,
+  pairingURL,
+}) => {
+  const session = {
+    id: 'live-12345',
+    name: 'Activity test',
+    tokens: 1,
+    agents: 0,
+    status: 'WORKING',
+    contextKind: 'LAST ACTIVITY',
+    text: '',
+    source: 'LIVE',
+    samples: [],
+    progress: {
+      label: 'MCP',
+      subject: 'warehouse.query',
+      message: 'Scanning <em>12</em> files',
+    },
+  };
+  const snapshot = {
+    control: false,
+    sessionsAt: new Date().toISOString(),
+    meters: [],
+    credits: [],
+    sessions: [session],
+  };
+  const update = () =>
+    page.evaluate(
+      (detail) =>
+        window.dispatchEvent(new CustomEvent('test-snapshot', { detail })),
+      snapshot,
+    );
+  await mockStream(page, snapshot);
+  await page.goto(pairingURL);
+  await page.getByRole('link', { name: 'SESSIONS', exact: true }).click();
+  await setOverviewDetail(page, 1);
+  const line = page.locator('.activity[role=status]');
+  await expect(line).toContainText(session.progress.message);
+  // A space between flex children collapses; keep it inside each segment.
+  expect(await line.locator('.subject').textContent()).toBe(
+    ' // warehouse.query',
+  );
+  await expect(line.locator('em')).toHaveCount(0);
+  await expect(page.getByText('No session context available.')).toHaveCount(0);
+  await page.getByRole('link', { name: 'WORKING', exact: true }).click();
+  await expect(page.locator('.detail-context .activity')).toContainText(
+    'warehouse.query',
+  );
+  session.text = 'Checking the build';
+  session.progress.message = 'Waiting for input';
+  await update();
+  await expect(line).toContainText('Waiting for input');
+  await expect(line).not.toContainText('Scanning');
+  await expect(page.getByText(session.text, { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  session.progress.message = '測試'.repeat(120);
+  await update();
+  await expect(line).toContainText(session.progress.message);
+  await expect(line.locator('.subject')).toBeHidden();
+  expect(
+    await line.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  session.status = 'APPROVAL NEEDED';
+  session.contextKind = 'APPROVAL REQUEST';
+  await update();
+  await expect(line).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'APPROVAL REQUEST', exact: true }),
+  ).toBeVisible();
+  session.status = 'WORKING';
+  session.contextKind = 'LAST ACTIVITY';
+  await update();
+  await expect(line).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('test-disconnect')));
+  await expect(line).toHaveCount(0);
+});
+
 test('working detail preserves prose alongside command state', async ({
   page,
   pairingURL,

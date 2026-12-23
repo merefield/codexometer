@@ -279,6 +279,7 @@ type monitorSessionDismissal struct {
 }
 
 type monitorSession struct {
+	progress         codex.SessionProgress
 	steerProgress    []codex.SessionSteerProgress
 	readState        codex.SessionReadState
 	goal             *codex.SessionGoal
@@ -2608,6 +2609,7 @@ func (m *Model) syncMonitorSessions(usage codex.LiveUsageSnapshot, observedAt ti
 			m.monitorSessionData[index].goal = goal
 		}
 		m.monitorSessionData[index].active = false
+		m.monitorSessionData[index].progress = codex.SessionProgress{}
 		m.monitorSessionData[index].working = false
 		m.monitorSessionData[index].attention = codex.SessionAttentionNone
 	}
@@ -2945,6 +2947,7 @@ func projectMonitorReply(previous, current codex.SessionContext) codex.SessionCo
 }
 
 func applyMonitorSessionObservation(row *monitorSession, observed codex.LiveUsageSession) {
+	row.progress = observed.Progress
 	row.name = observed.Name
 	row.modelSettings = observed.ModelSettings
 	row.preview = projectMonitorReply(row.preview, observed.Context)

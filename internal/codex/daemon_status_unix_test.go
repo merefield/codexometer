@@ -17,6 +17,48 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+func TestDaemonLiveProgressIsDisplayOnly(t *testing.T) {
+	p := &daemonStatusProvider{contexts: map[string]*daemonContextState{}}
+	now := time.Now()
+	emit := func(method, payload string) {
+		raw := json.RawMessage(payload)
+		daemonContextEvent(p.contexts, method, json.RawMessage("7"), raw, now)
+		p.promptLifecycleLocked(method, raw)
+	}
+	snapshot := func() sessionDaemonSnapshot { return p.statusSnapshotLocked([]string{"s"}) }
+	emit("turn/started", `{"threadId":"s","turn":{"id":"t"}}`)
+	emit("item/started", `{"threadId":"s","turnId":"t","item":{"type":"mcpToolCall","id":"m","tool":"lookup","server":"docs"}}`)
+	before := snapshot()
+	const update = `{"threadId":"s","turnId":"t","itemId":"m","message":"Waiting for input"}`
+	emit("item/mcpToolCall/progress", update)
+	s := snapshot()
+	if s.Progress["s"].Tool != "docs.lookup" || s.Contexts["s"] != before.Contexts["s"] || s.Statuses["s"] != sessionRuntimeWorking {
+		t.Fatal("progress changed turn context", s)
+	}
+	reader := LiveUsageReader{files: map[string]*rolloutCursor{"s": {threadID: "s", lastModified: now}}, daemonProgress: s.Progress}
+	rows, _, _ := reader.sessionSnapshots(now, nil, false, s.Statuses)
+	if len(rows) != 1 || rows[0].Progress.Message != "Waiting for input" || rows[0].Attention != SessionAttentionNone || rows[0].TotalTokens != 0 {
+		t.Fatal(rows)
+	}
+	emit("item/commandExecution/requestApproval", `{"threadId":"s","turnId":"t","itemId":"shell","command":"pwd"}`)
+	emit("thread/status/changed", `{"threadId":"s","status":{"type":"active","activeFlags":["waitingOnApproval"]}}`)
+	approval := snapshot().Contexts["s"]
+	emit("item/mcpToolCall/progress", `{"threadId":"s","turnId":"t","itemId":"m","message":"Now fetching"}`)
+	s = snapshot()
+	if approval.Kind != SessionContextApproval || s.Contexts["s"] != approval || len(s.Progress) != 0 {
+		t.Fatal("progress obscured approval", s)
+	}
+	emit("serverRequest/resolved", `{"threadId":"s","requestId":7}`)
+	emit("thread/status/changed", `{"threadId":"s","status":{"type":"active","activeFlags":[]}}`)
+	if snapshot().Progress["s"].Message != "Now fetching" {
+		t.Fatal("lost progress during approval")
+	}
+	p.disconnect(nil)
+	if len(snapshot().Progress) != 0 || len(p.contexts) != 0 {
+		t.Fatal("disconnect retained progress")
+	}
+}
+
 func TestDaemonStatusProviderReadsExactThreadStates(t *testing.T) {
 	// Darwin limits Unix-domain socket paths to roughly 104 bytes. Go's
 	// descriptive t.TempDir path can exceed that before the socket name is

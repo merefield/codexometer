@@ -80,6 +80,7 @@ type LiveUsageSession struct {
 	Working      bool
 	Attention    SessionAttention
 	Context      SessionContext
+	Progress     SessionProgress
 	Unattributed bool
 	ModelCalls   []LiveModelCall
 	TurnTimings  []LiveTurnTiming
@@ -147,6 +148,7 @@ type LiveUsageReader struct {
 	sessionNames           map[string]string
 	nameIndexInfo          os.FileInfo
 	daemonContexts         map[string]SessionContext
+	daemonProgress         map[string]SessionProgress
 	daemonDirectories      map[string]string
 	daemonAttachments      map[string]string
 	daemonReadStates       map[string]SessionReadState
@@ -447,6 +449,7 @@ func (r *LiveUsageReader) fetchTokenUsage(ctx context.Context, forceFullDiscover
 	var names map[string]string
 	var savedScope string
 	r.daemonContexts = nil
+	r.daemonProgress = nil
 	r.daemonDirectories = nil
 	r.daemonAttachments = nil
 	r.daemonGoals = nil
@@ -462,6 +465,7 @@ func (r *LiveUsageReader) fetchTokenUsage(ctx context.Context, forceFullDiscover
 			exactStatuses = daemonSnapshot.Statuses
 			r.daemonRuntime = exactStatuses
 			r.daemonContexts = daemonSnapshot.Contexts
+			r.daemonProgress = daemonSnapshot.Progress
 			if len(daemonSnapshot.AnswerGuards) != 0 {
 				for _, cursor := range r.files {
 					cursor.inheritAnswerGuards(daemonSnapshot.AnswerGuards[cursor.threadID])
@@ -1692,6 +1696,11 @@ func (r *LiveUsageReader) sessionSnapshots(now time.Time, liveWriters map[string
 		}
 		if session.Attention == SessionAttentionCheck && groupHasFreshActivity[session.ID] {
 			session.Attention = SessionAttentionNone
+		}
+		// A linked agent can supply the group's prose, but its independent
+		// tools and plan must never masquerade as the parent turn's work.
+		if session.Working && session.Attention == SessionAttentionNone && !session.Unattributed {
+			session.Progress = r.daemonProgress[session.ID]
 		}
 		sort.Slice(session.ModelCalls, func(i, j int) bool { return session.ModelCalls[i].Sequence < session.ModelCalls[j].Sequence })
 		sort.Slice(session.TurnTimings, func(i, j int) bool { return session.TurnTimings[i].Sequence < session.TurnTimings[j].Sequence })

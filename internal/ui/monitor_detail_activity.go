@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/merefield/codexometer/internal/codex"
 	"github.com/merefield/codexometer/internal/i18n"
+	"github.com/merefield/codexometer/internal/statusline"
 )
 
 type detailSentState struct {
@@ -61,7 +62,7 @@ func (m Model) detailActivityAt(now time.Time) string {
 		return ""
 	}
 	if n := m.monitorDetailSent; n.session == s.id && n.text != "" {
-		unchanged := n.preview == s.preview && n.attention == s.attention
+		unchanged := n.preview == s.preview && n.attention == s.attention && s.progress.Kind == ""
 		// Keep the acknowledgement readable through fast activity updates,
 		// but never postpone a fresh stop or attention-needed state.
 		if unchanged || now.Before(n.visibleUntil) {
@@ -79,7 +80,7 @@ func monitorDotWave(phase int) string {
 	return []string{"●··", "·●·", "··●", "·●·"}[phase%4]
 }
 
-// Main-screen rows show only activity dots, never another session's sent notice.
+// Keep the wave and its geometry independent of the changing progress text.
 func (m Model) sessionActivityDots(s monitorSession) string {
 	if m.meterView != viewMonitor || m.rowContextMode(s.id) == contextGraph || !m.sessionObservedWorking(s) {
 		return ""
@@ -89,6 +90,50 @@ func (m Model) sessionActivityDots(s monitorSession) string {
 
 func (m Model) sessionObservedWorking(s monitorSession) bool {
 	return m.monitorState == monitorRunning && m.monitorError == "" && s.active && s.working && s.attention == codex.SessionAttentionNone
+}
+
+// Decorate the existing wave, never add another row or move a hit target.
+// Long messages take precedence over tool names and optional plan markers.
+func (m Model) renderActivity(s monitorSession, width int, colors palette) string {
+	dots := m.sessionActivityDots(s)
+	if width < 3 || dots == "" {
+		return colors.label().Render(ansi.Truncate(dots, max(width, 0), ""))
+	}
+	wave := colors.label().Render(dots)
+	if s.progress.Kind == "" || m.monitorHistory[m.monitorContextDetail].selected != nil {
+		return wave
+	}
+	a := statusline.Activity(s.progress)
+	const sep = " // "
+	primary := colors.label().Foreground(colors.primary)
+	remaining := width - 4 - ansi.StringWidth(a.Label)
+	if remaining < 0 {
+		return wave
+	}
+	header := wave + " " + primary.Render(a.Label)
+	body := ""
+	if a.Message != "" {
+		body = sep + a.Message
+	}
+	space := remaining - ansi.StringWidth(body)
+	add := func(text string) {
+		if n := ansi.StringWidth(text) + len(sep); text != "" && n <= space {
+			header += primary.Render(sep + text)
+			remaining -= n
+			space -= n
+		}
+	}
+	if ansi.StringWidth(a.Subject)+len(sep)*2+ansi.StringWidth(a.Steps) <= space {
+		add(a.Steps)
+	}
+	add(a.Subject)
+	if a.Extra != "" && ansi.StringWidth(a.Extra)+len(sep) <= space {
+		body += sep + a.Extra
+	}
+	if remaining <= len(sep)+1 {
+		return header
+	}
+	return header + colors.label().Bold(false).Render(ansi.Truncate(body, remaining, "…"))
 }
 
 type detailControlLayout struct {
@@ -174,6 +219,9 @@ func (layout detailControlLayout) renderBase(m Model, width, height int, colors 
 		}
 		return strings.Join(lines, "\n")
 	case "notice":
+		if s, ok := m.contextDetailSession(); ok && layout.notice == m.sessionActivityDots(s) {
+			return m.renderActivity(s, max(width-4, 1), colors)
+		}
 		return colors.label().Render(ansi.Truncate(layout.notice, max(width-4, 1), ""))
 	default:
 		return ""

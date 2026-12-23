@@ -19,6 +19,7 @@
   } from './preferences.svelte';
   import Graph from './Graph.svelte';
   import SessionActions from './SessionActions.svelte';
+  import SessionActivity from './SessionActivity.svelte';
   import CommandReview from './CommandReview.svelte';
   import SessionProse from './SessionProse.svelte';
   import StatusLine from './StatusLine.svelte';
@@ -470,6 +471,7 @@
 <SessionLinkPreview {scope} {liveIDs} />
 
 {#snippet context(session: Session, heading = true, full = false)}
+  {@const progress = !stale && session.status === 'WORKING' && session.progress}
   {#if session.reviewer === 'user' || session.reviewer === 'auto_review'}<p
       class="muted"
     >
@@ -505,7 +507,7 @@
     <ActionApproval review={session.approvalReview} />
   {:else if session.mcpTool && (!full || !live.data?.control)}
     <MCPApproval details={session.mcpTool} />
-  {:else if !session.approvalReview && (session.text || !session.workingCommand)}
+  {:else if !session.approvalReview && (session.text || (!session.workingCommand && !progress))}
     {#if session.prose?.length}<SessionProse blocks={session.prose} />
     {:else}<pre data-reply-text>{session.text ||
           'No session context available.'}</pre>{/if}
@@ -550,6 +552,7 @@
   {#if !full}<p class="muted">
       CONTEXT SOURCE // {session.source || 'LOCAL'} // OBSERVATION
     </p>{/if}
+  {#if progress}<SessionActivity line={progress} />{/if}
 {/snippet}
 
 {#if readNotice}<p class="notice" role="status">{readNotice}</p>{/if}
