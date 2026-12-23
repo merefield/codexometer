@@ -87,9 +87,9 @@ func documentationScenes(version string) []documentationScene {
 	sessions.monitorStartedAt = now.Add(-18 * time.Minute)
 	budget := int64(500_000)
 	for i, entry := range []struct{ id, name, directory, model, effort string }{
-		{"demo-session-7c41a", "Make the dashboard shine", "/projects/codexometer", "gpt-6.1-sol", "high"},
-		{"demo-session-a92bd", "Ship the regression tests", "/projects/starship", "gpt-6-astra", "medium"},
-		{"demo-session-f83ce", "Polish the launch notes", "/projects/flight-manual", "gpt-6-luna", "high"},
+		{"demo-session-7c41a", "Polish the dashboard", "/projects/codexometer", "gpt-6.1-sol", "high"},
+		{"demo-session-a92bd", "Run regression tests", "/projects/starship", "gpt-6-astra", "medium"},
+		{"demo-session-f83ce", "Write release notes", "/projects/flight-manual", "gpt-6-luna", "high"},
 	} {
 		s := monitorSession{
 			id: entry.id, name: entry.name, workingDirectory: entry.directory,
@@ -114,11 +114,12 @@ func documentationScenes(version string) []documentationScene {
 	sessions.monitorSessionData[0].modelSettings.ServiceTier = "fast"
 	sessions.monitorSessionData[0].goal = &codex.SessionGoal{Status: "active", Objective: "Build a beautiful, responsive dashboard", TokensUsed: 168_400, TokenBudget: &budget, TimeUsedSeconds: 4980}
 	sessions.monitorSessionData[0].preview.Kind = codex.SessionContextActivity
-	sessions.monitorSessionData[0].preview.Text = "The layout is responsive. I’m checking the narrow-terminal behaviour next."
+	sessions.monitorSessionData[0].preview.Text = "The layout adapts to narrow terminals.\nI’m testing the smallest sizes now."
+	sessions.monitorSessionData[0].progress = codex.SessionProgress{Kind: "PLAN", Steps: "■■▣□□", Step: 3, Total: 5, Message: "Test UI"}
 	sessions.monitorSessionData[0].preview.CurrentTask = "Give the dashboard a little more rocket fuel."
 	sessions.monitorSessionData[1].attention = codex.SessionAttentionApproval
 	sessions.monitorSessionData[1].preview.Kind = codex.SessionContextApproval
-	sessions.monitorSessionData[1].preview.Text = "Run the targeted regression tests before shipping?"
+	sessions.monitorSessionData[1].preview.Text = "Run the regression tests before launch?"
 	sessions.monitorSessionData[1].preview.ApprovalContext = "The new layout is ready. I’d like to verify that every button still clicks where it belongs."
 	sessions.monitorSessionData[1].preview.ApprovalToken = "screenshot-approval"
 	sessions.monitorSessionData[1].preview.PendingApprovals = 1
@@ -131,7 +132,7 @@ func documentationScenes(version string) []documentationScene {
 	}
 	sessions.monitorSessionData[2].attention = codex.SessionAttentionComplete
 	sessions.monitorSessionData[2].preview.Kind = codex.SessionContextReply
-	sessions.monitorSessionData[2].preview.Text = "Launch notes polished.\n\n• Installation steps checked\n• New features explained\n• Ready for lift-off!"
+	sessions.monitorSessionData[2].preview.Text = "Release notes ready for lift-off!\nInstall and upgrade steps verified."
 	sessions.monitorSessionData[2].preview.CurrentTask = "Make the release notes useful, concise and just a little retro."
 	sessions.monitorSelectedID = sessions.monitorSessionData[1].id
 	sessions.refreshMonitorRates(now, true)
@@ -185,7 +186,7 @@ func documentationScenes(version string) []documentationScene {
 	benchmark.benchmarkTotal, benchmark.benchmarkCompleted = 6, 6
 
 	return []documentationScene{
-		{"sessions", "Sessions command centre: three synthetic sessions, live activity and an approval awaiting review.", sessions, []string{"SESSION TOTALS", "WORKING", "APPROVAL", "TURN COMPLETE", "Make the dashboard"}},
+		{"sessions", "Sessions command centre: three synthetic sessions, a live plan step and an approval awaiting review.", sessions, []string{"SESSION TOTALS", "WORKING", "APPROVAL", "TURN COMPLETE", "Polish the dashboard", "STEP 3/5", "Test UI"}},
 		{"quota", "Quota Bars: synthetic short-term and weekly allowances, with directly comparable reset-cycle gauges.", base(viewBars, themeHacker, 32), []string{"BARS", "RESET CYCLE"}},
 		{"pace", "Quota Pace: synthetic consumption plotted against time elapsed.", base(viewPace, themeNightshade, 32), []string{"PACE"}},
 		{"approval", "Session detail: synthetic commentary, the exact command to review, and explicit approval controls.", approval, []string{"APPROVAL", "go test", "starship"}},

@@ -20,7 +20,7 @@ follow-ups to idle sessions. Quota views, account usage history and optional
 model benchmarks round out the dashboard. Ordinary CLI sessions retain
 best-effort local monitoring; interactive controls require live server support.
 
-![Codexometer Sessions command centre in Hacker: session totals, approval navigation, three named sessions and activity graphs](assets/screenshots/sessions.png)
+![Codexometer Sessions in Hacker: three named sessions with a live plan step, a pending approval, a completed reply and token graphs](assets/screenshots/sessions.png)
 
 _Your sessions, mission control. Real terminal rendering with synthetic demonstration data;
 all README screenshots are refreshed for each release. [Screenshot workflow](tools/screenshots/README.md)._
@@ -1649,8 +1649,9 @@ switch between graph-only, split, expanded, and full detail as described below.
   in **FOLLOW-UPS**, not the current task. These fields require live app-server
   events: when attaching mid-turn, Codexometer does not invent a missing initial
   prompt or use an unsent composer draft. After completion, **TASK** and the latest
-  guidance remain above the reply until the next turn. Short terminal rows omit
-  these excerpts when needed to prioritise the reply; full detail retains them.
+  guidance remain above the reply until the next turn. Short, wide previews
+  drop these excerpts and, if necessary, the session ID and source to keep
+  the reply or live activity visible. Full detail retains the context.
 - **REPLY // STREAMING** grows from live app-server message deltas; commentary
   remains distinct from final-answer text. Terminal updates are batched through
   the existing active-session refresh (about once a second), not animated typing.
@@ -2631,8 +2632,8 @@ In full Sessions detail only, successful **Text sent ...** and **Decision sent .
 notices use a subtle dot wave until the session context or attention state changes.
 Fast activity updates retain the sent wording for at least three seconds before
 switching to the live activity line; new stop or attention-needed states take priority.
-After new context arrives, the wave continues on its own while the session is
-observed as working with no attention flag. Recent activity alone is not enough:
+After new context arrives, the wave continues with the latest available activity
+while the session is observed as working with no attention flag. Recent activity alone is not enough:
 the reader must observe a working shared-server thread or a live local writer
 with an ongoing turn, including linked agents. It stops on completion, input/approval
 or check-session flags, inactive sessions or observation errors.
