@@ -181,14 +181,32 @@ func TestStatusAndFooterKeepOnlyEssentialMetadata(t *testing.T) {
 	}
 }
 
-func TestFooterShowsAvailableAccountCredits(t *testing.T) {
-	balance := "17000"
-	snapshot := codex.DemoSnapshot()
-	snapshot.RateLimits.Credits = &codex.Credits{HasCredits: true, Balance: &balance}
-	model := Model{snapshot: snapshot, nextRefresh: time.Now().Add(time.Minute), meterView: viewBars}
-	footer := ansi.Strip(model.renderFooter(100, paletteFor(themeHacker)))
-	if !strings.Contains(footer, "CREDITS 17000") {
-		t.Fatalf("account credit balance missing from footer: %q", footer)
+func TestFooterAccountCreditsFollowRefresh(t *testing.T) {
+	model := Model{meterView: viewBars}
+	for _, tc := range []struct {
+		credits codex.Credits
+		want    string
+	}{
+		{codex.Credits{HasCredits: true, Balance: new("17000")}, "17000"},
+		{codex.Credits{Balance: new("0E-10")}, "0"},
+		{codex.Credits{HasCredits: true, Balance: new("1E-10")}, "1E-10"},
+		{codex.Credits{HasCredits: true, Balance: new("1E-400")}, "1E-400"},
+		{codex.Credits{Balance: new(" -0.00e+2 ")}, "0"},
+		{codex.Credits{Balance: new("0.0000000000")}, "0"},
+		{codex.Credits{HasCredits: true, Balance: new(" 12.3456789012 ")}, "12.3456789012"},
+		{codex.Credits{Unlimited: true, Balance: new("0E-10")}, "UNLIMITED"},
+		{codex.Credits{HasCredits: true}, "AVAILABLE"},
+		{codex.Credits{}, ""},
+	} {
+		snapshot := codex.DemoSnapshot()
+		snapshot.RateLimits.Credits = &tc.credits
+		updated, _ := model.Update(fetchedMsg{snapshot: snapshot})
+		model = updated.(Model)
+		status, _, _ := strings.Cut(ansi.Strip(model.renderFooter(78, paletteFor(themeHacker))), "\n")
+		_, got, shown := strings.Cut(status, "  //  CREDITS ")
+		if got != tc.want || shown != (tc.want != "") {
+			t.Errorf("after refresh, expected credits %q in %q", tc.want, status)
+		}
 	}
 }
 

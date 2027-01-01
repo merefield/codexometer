@@ -4,6 +4,7 @@ import (
 	"fmt"
 	imagecolor "image/color"
 	"math"
+	"regexp"
 	"strings"
 	"time"
 
@@ -183,6 +184,21 @@ func joinRight(left, right string, width int) string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
+// Codex can report an expired balance as "0E-10". Match exact decimal
+// zero without rounding or underflowing a small non-zero balance.
+var zeroCreditBalance = regexp.MustCompile(`^[+-]?(?:0+(?:\.0*)?|\.0+)(?:[eE][+-]?[0-9]+)?$`)
+
+func footerCreditBalance(raw *string) string {
+	if raw == nil {
+		return ""
+	}
+	balance := strings.TrimSpace(*raw)
+	if zeroCreditBalance.MatchString(balance) {
+		return "0"
+	}
+	return balance
+}
+
 func (m Model) renderFooter(width int, colors palette) string {
 	remaining := time.Until(m.nextRefresh)
 	if remaining < 0 {
@@ -196,11 +212,12 @@ func (m Model) renderFooter(width int, colors palette) string {
 		left += i18n.Format("  //  RESET TOKENS %d", m.snapshot.RateLimitResetCredits.AvailableCount)
 	}
 	if credits, ok := m.snapshot.CreditStatus(); ok {
+		balance := footerCreditBalance(credits.Balance)
 		switch {
 		case credits.Unlimited:
 			left += i18n.Text("  //  CREDITS UNLIMITED")
-		case credits.Balance != nil && strings.TrimSpace(*credits.Balance) != "":
-			left += i18n.Text("  //  CREDITS ") + strings.TrimSpace(*credits.Balance)
+		case balance != "":
+			left += i18n.Text("  //  CREDITS ") + balance
 		case credits.HasCredits:
 			left += i18n.Text("  //  CREDITS AVAILABLE")
 		}
